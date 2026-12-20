@@ -69,11 +69,11 @@ namespace SfbTrainerHost
             }
 
             bool createdNew;
-            using (var mutex = new Mutex(true, "SfbWandStyleTrainerV12", out createdNew))
+            using (var mutex = new Mutex(true, "SfbMegaTrainerV1", out createdNew))
             {
                 if (!createdNew && !headless)
                 {
-                    try { Process.Start("http://127.0.0.1:28597/"); } catch { }
+                    try { Process.Start("http://127.0.0.1:28602/"); } catch { }
                     return;
                 }
 
@@ -113,7 +113,7 @@ namespace SfbTrainerHost
 
     internal sealed class TrainerAppContext : ApplicationContext
     {
-        private const int HttpPort = 28597;
+        private const int HttpPort = 28602;
         private const int BridgePort = 28590;
         private const string SteamAppId = "659300";
         private const string GameExePath = @"D:\SteamLibrary\steamapps\common\Super Farming Boy\SFB.exe";
@@ -179,7 +179,7 @@ namespace SfbTrainerHost
         private void SetupTray()
         {
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Abrir Trainer (Wand Style)", null, (s, e) => LaunchUiWindow());
+            menu.Items.Add("Abrir Trainer (Mega Style)", null, (s, e) => LaunchUiWindow());
             menu.Items.Add("Iniciar Super Farming Boy", null, (s, e) => LaunchGame());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Sair", null, (s, e) => Shutdown());
@@ -190,7 +190,7 @@ namespace SfbTrainerHost
             _trayIcon = new NotifyIcon
             {
                 Icon = appIcon,
-                Text = "Wand Trainer",
+                Text = "Mega Trainer",
                 Visible = true,
                 ContextMenuStrip = menu
             };
@@ -233,6 +233,8 @@ namespace SfbTrainerHost
         private void Shutdown()
         {
             _running = false;
+            SetRanchAutoMoney(false);
+            SetRanchAutoWater(false);
             try { if (_trayIcon != null) _trayIcon.Visible = false; } catch { }
             try { if (_httpListener != null) _httpListener.Stop(); } catch { }
             try { if (_hotkeyWindow != null) _hotkeyWindow.Dispose(); } catch { }
@@ -345,11 +347,45 @@ namespace SfbTrainerHost
             {
                 map = new Dictionary<string, string>(_config.hotkeys);
             }
+            // Share keys with existing shortcuts, choosing the game in focus.
+            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" })
+            {
+                string previous = null;
+                foreach (var item in map) if (string.Equals(item.Value, key, StringComparison.OrdinalIgnoreCase)) { previous = item.Key; break; }
+                if (previous != null) map.Remove(previous);
+                map["ranchShared:" + key + ":" + (previous ?? "")] = key;
+            }
             _hotkeyWindow.RegisterAll(map);
         }
 
         private void OnHotkeyPressed(string actionId)
         {
+            if (actionId.StartsWith("ranchShared:"))
+            {
+                string[] parts = actionId.Split(':');
+                try
+                {
+                    uint pid;
+                    RanchGetWindowThreadProcessId(RanchGetForegroundWindow(), out pid);
+                    Process[] games = Process.GetProcessesByName("Battle Ranch");
+                    if (games.Length == 1 && games[0].Id == (int)pid)
+                    {
+                        if (parts[1] == "F1") AddRanchLiveMoney(1000);
+                        if (parts[1] == "F2") AddRanchLiveMoney(10000);
+                        if (parts[1] == "F3") AddRanchLiveMoney(9999999);
+                        if (parts[1] == "F4") SetRanchAutoMoney(!RanchAutoMoneyEnabled);
+                        if (parts[1] == "F5") AddRanchLiveScore(1000);
+                        if (parts[1] == "F6") AddRanchLiveScore(10000);
+                        if (parts[1] == "F7") GrowRanchPlants();
+                        if (parts[1] == "F8") SetRanchAutoWater(!RanchAutoWaterEnabled);
+                        PlayChimeForMod(parts[1] == "F4" ? RanchAutoMoneyEnabled : parts[1] == "F8" ? RanchAutoWaterEnabled : true);
+                        return;
+                    }
+                }
+                catch { return; }
+                actionId = parts.Length > 2 ? parts[2] : "";
+                if (actionId.Length == 0) return;
+            }
             if (!_bridgeConnected) return;
 
             var state = ParseBridgeState();
@@ -603,6 +639,369 @@ namespace SfbTrainerHost
             return fallback;
         }
 
+        private const string RanchSteamAppId = "340070";
+        [DllImport("user32.dll", EntryPoint = "GetForegroundWindow")]
+        private static extern IntPtr RanchGetForegroundWindow();
+        [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")]
+        private static extern uint RanchGetWindowThreadProcessId(IntPtr window, out uint processId);
+        private const string RanchSupportedHash = "4284D177FF72041FFA2124CF7BB5B72451993B564394793CB1FC55154C306D98";
+        private const int RanchMoneyRva = 0x40DC60;
+        private const int RanchScoreRva = 0x40DC68;
+        private const int RanchPlantListRva = 0x40E228;
+        private const int RanchPlantClassRva = 0x3FC09C;
+        private static readonly object RanchLiveLock = new object();
+        private static System.Threading.Timer RanchAutoMoneyTimer;
+        private static volatile bool RanchAutoMoneyEnabled;
+        private static System.Threading.Timer RanchAutoWaterTimer;
+        private static volatile bool RanchAutoWaterEnabled;
+
+        private static void SetRanchAutoWater(bool enabled)
+        {
+            lock (RanchLiveLock)
+            {
+                if (!enabled)
+                {
+                    RanchAutoWaterEnabled = false;
+                    if (RanchAutoWaterTimer != null) RanchAutoWaterTimer.Dispose();
+                    RanchAutoWaterTimer = null;
+                    return;
+                }
+                ProcessRanchPlants(true);
+                RanchAutoWaterEnabled = true;
+                if (RanchAutoWaterTimer == null)
+                    RanchAutoWaterTimer = new System.Threading.Timer(_ =>
+                    {
+                        lock (RanchLiveLock)
+                        {
+                            if (!RanchAutoWaterEnabled) return;
+                            try { ProcessRanchPlants(true); }
+                            catch { SetRanchAutoWater(false); }
+                        }
+                    }, null, 1000, 1000);
+            }
+        }
+
+        private static void SetRanchAutoMoney(bool enabled)
+        {
+            lock (RanchLiveLock)
+            {
+                if (!enabled)
+                {
+                    RanchAutoMoneyEnabled = false;
+                    if (RanchAutoMoneyTimer != null) RanchAutoMoneyTimer.Dispose();
+                    RanchAutoMoneyTimer = null;
+                    return;
+                }
+                AddRanchLiveMoney(9999999);
+                RanchAutoMoneyEnabled = true;
+                if (RanchAutoMoneyTimer == null)
+                    RanchAutoMoneyTimer = new System.Threading.Timer(_ =>
+                    {
+                        lock (RanchLiveLock)
+                        {
+                            if (!RanchAutoMoneyEnabled) return;
+                            try { AddRanchLiveMoney(9999999); }
+                            catch { SetRanchAutoMoney(false); }
+                        }
+                    }, null, 1000, 1000);
+            }
+        }
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "OpenProcess")]
+        private static extern IntPtr RanchOpenProcess(uint access, bool inherit, int processId);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "ReadProcessMemory")]
+        private static extern bool RanchReadMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out IntPtr read);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "WriteProcessMemory")]
+        private static extern bool RanchWriteMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out IntPtr written);
+        [DllImport("kernel32.dll", EntryPoint = "CloseHandle")]
+        private static extern bool RanchCloseHandle(IntPtr handle);
+
+        private static Dictionary<string, object> AddRanchLiveMoney(int amount)
+        {
+            return AddRanchLiveValue(RanchMoneyRva, 9999999, amount, "money");
+        }
+        private static Dictionary<string, object> AddRanchLiveScore(int amount)
+        {
+            return AddRanchLiveValue(RanchScoreRva, 99999, amount, "score");
+        }
+        private static byte[] ReadRanchBytes(IntPtr handle, IntPtr address, int size)
+        {
+            byte[] data = new byte[size];
+            IntPtr count;
+            if (!RanchReadMemory(handle, address, data, size, out count) || count.ToInt64() != size)
+                throw new Exception("Não foi possível ler as plantas da fase.");
+            return data;
+        }
+        private static IntPtr RanchAddress(uint address) { return new IntPtr((long)address); }
+        private static Dictionary<string, object> GrowRanchPlants()
+        {
+            return ProcessRanchPlants(false);
+        }
+        private static Dictionary<string, object> ProcessRanchPlants(bool water)
+        {
+            lock (RanchLiveLock)
+            {
+                Process[] games = Process.GetProcessesByName("Battle Ranch");
+                if (games.Length != 1) throw new Exception("Abra o Battle Ranch e entre em uma fase.");
+                using (Process game = games[0])
+                {
+                    string hash;
+                    using (var file = File.OpenRead(game.MainModule.FileName))
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                        hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                    if (!string.Equals(hash, RanchSupportedHash, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Esta versão do Battle Ranch ainda não é compatível.");
+                    IntPtr handle = RanchOpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, game.Id);
+                    if (handle == IntPtr.Zero) throw new Exception("Não foi possível acessar o jogo.");
+                    try
+                    {
+                        long module = game.MainModule.BaseAddress.ToInt64();
+                        uint list = BitConverter.ToUInt32(ReadRanchBytes(handle, new IntPtr(module + RanchPlantListRva), 4), 0);
+                        uint head = BitConverter.ToUInt32(ReadRanchBytes(handle, RanchAddress(list + 8), 4), 0);
+                        uint node = BitConverter.ToUInt32(ReadRanchBytes(handle, RanchAddress(head + 12), 4), 0);
+                        var seen = new HashSet<uint>();
+                        int changed = 0;
+                        while (node != head)
+                        {
+                            if (node == 0 || !seen.Add(node) || seen.Count > 200) throw new Exception("A lista de plantas mudou. Tente novamente.");
+                            byte[] link = ReadRanchBytes(handle, RanchAddress(node), 20);
+                            uint plant = BitConverter.ToUInt32(link, 8);
+                            uint next = BitConverter.ToUInt32(link, 12);
+                            byte[] obj = ReadRanchBytes(handle, RanchAddress(plant), 164);
+                            uint type = BitConverter.ToUInt32(obj, 0);
+                            uint state = BitConverter.ToUInt32(obj, 76);
+                            uint active = BitConverter.ToUInt32(obj, 92);
+                            float time = BitConverter.ToSingle(obj, 136);
+                            if (type != module + RanchPlantClassRva) throw new Exception("A lista de plantas mudou. Tente novamente.");
+                            if (active == 1 && ((water && state == 1) || (!water && state == 3 && time > 1f && time < 86400f)))
+                            {
+                                byte[] check = ReadRanchBytes(handle, RanchAddress(node), 20);
+                                byte[] plantCheck = ReadRanchBytes(handle, RanchAddress(plant), 96);
+                                if (BitConverter.ToUInt32(check, 8) != plant || BitConverter.ToUInt32(plantCheck, 0) != type || BitConverter.ToUInt32(plantCheck, 76) != state || BitConverter.ToUInt32(plantCheck, 92) != 1)
+                                    throw new Exception("Uma planta mudou durante a operação. Tente novamente.");
+                                byte[] zero = water ? new byte[] { obj[132], obj[133], obj[134], obj[135] } : BitConverter.GetBytes(0f);
+                                float duration = BitConverter.ToSingle(zero, 0);
+                                if (water && (float.IsNaN(duration) || float.IsInfinity(duration) || duration <= 0f || duration > 86400f))
+                                    throw new Exception("Tempo de crescimento inesperado.");
+                                IntPtr count;
+                                if (!RanchWriteMemory(handle, RanchAddress(plant + 136), zero, 4, out count) || count.ToInt64() != 4)
+                                    throw new Exception("Não foi possível acelerar todas as plantas.");
+                                if (water)
+                                {
+                                    byte[] watered = BitConverter.GetBytes(3);
+                                    byte[] verify = ReadRanchBytes(handle, RanchAddress(plant), 96);
+                                    if (BitConverter.ToUInt32(verify, 0) != type || BitConverter.ToUInt32(verify, 76) != 1)
+                                        throw new Exception("Uma planta mudou durante a rega.");
+                                    if (!RanchWriteMemory(handle, RanchAddress(plant + 76), watered, 4, out count) || count.ToInt64() != 4)
+                                        throw new Exception("Não foi possível regar todas as plantas.");
+                                }
+                                changed++;
+                            }
+                            node = next;
+                        }
+                        if (changed == 0 && !water) throw new Exception("Nenhuma planta regada crescendo foi encontrada nesta fase.");
+                        return new Dictionary<string, object> { { "ok", true }, { "plants", changed } };
+                    }
+                    finally { RanchCloseHandle(handle); }
+                }
+            }
+        }
+        private static Dictionary<string, object> AddRanchLiveValue(int offset, int limit, int amount, string field)
+        {
+            lock (RanchLiveLock)
+            {
+                Process[] games = Process.GetProcessesByName("Battle Ranch");
+                if (games.Length != 1) throw new Exception("Abra uma única instância do Battle Ranch e entre em uma fase.");
+                using (Process game = games[0])
+                {
+                    string path = game.MainModule.FileName;
+                    string hash;
+                    using (var file = File.OpenRead(path))
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                        hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                    if (!string.Equals(hash, RanchSupportedHash, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Esta versão do Battle Ranch ainda não é compatível com o controle durante a fase.");
+                    IntPtr handle = RanchOpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, game.Id);
+                    if (handle == IntPtr.Zero) throw new Exception("Não foi possível acessar o Battle Ranch em execução.");
+                    try
+                    {
+                        IntPtr address = IntPtr.Add(game.MainModule.BaseAddress, offset);
+                        var bytes = new byte[4];
+                        IntPtr count;
+                        if (!RanchReadMemory(handle, address, bytes, 4, out count) || count.ToInt64() != 4)
+                            throw new Exception("Não foi possível ler o dinheiro da fase.");
+                        int current = BitConverter.ToInt32(bytes, 0);
+                        if (current < 0 || current > limit) throw new Exception("Valor inesperado. Entre em uma fase e tente novamente.");
+                        int next = (int)Math.Min((long)limit, (long)current + Math.Max(0, Math.Min(amount, limit)));
+                        byte[] updated = BitConverter.GetBytes(next);
+                        if (!RanchWriteMemory(handle, address, updated, 4, out count) || count.ToInt64() != 4)
+                            throw new Exception("Não foi possível alterar o dinheiro da fase.");
+                        if (!RanchReadMemory(handle, address, bytes, 4, out count) || count.ToInt64() != 4 || BitConverter.ToInt32(bytes, 0) != next)
+                            throw new Exception("Não foi possível confirmar o valor. Confira o dinheiro na fase.");
+                        return new Dictionary<string, object> { { "ok", true }, { field, next } };
+                    }
+                    finally { RanchCloseHandle(handle); }
+                }
+            }
+        }
+        private static readonly string RanchExePath = @"D:\SteamLibrary\steamapps\common\Battle Ranch\Battle Ranch.exe";
+        private static readonly string RanchSaveRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Playboom Entertainment", "Battle Ranch");
+
+        private static bool RanchRunning()
+        {
+            try { return Process.GetProcessesByName("Battle Ranch").Length > 0; } catch { return false; }
+        }
+
+        private static string RanchProfileName()
+        {
+            try
+            {
+                string list = Path.Combine(RanchSaveRoot, "profileList.data");
+                if (!File.Exists(list)) return "";
+                string[] lines = File.ReadAllLines(list);
+                if (lines.Length < 4) return "";
+                int idx = 1;
+                try { idx = Convert.ToInt32(lines[2].Trim()); } catch { idx = 1; }
+                if (idx < 1) idx = 1;
+                int line = 3 + (idx - 1) * 2; // 0-based: name line
+                if (line < lines.Length && !string.IsNullOrWhiteSpace(lines[line]))
+                    return lines[line].Trim();
+                if (!string.IsNullOrWhiteSpace(lines[3])) return lines[3].Trim();
+            }
+            catch { }
+            return "";
+        }
+
+        private static string RanchProfilePath()
+        {
+            string name = RanchProfileName();
+            if (name.Length == 0) return "";
+            return Path.Combine(RanchSaveRoot, name, name + ".player");
+        }
+
+        private Dictionary<string, object> ReadRanchProfile()
+        {
+            var snap = new Dictionary<string, object>();
+            snap["running"] = RanchRunning();
+            snap["ranchAutoMoney"] = RanchAutoMoneyEnabled;
+            snap["ranchAutoWater"] = RanchAutoWaterEnabled;
+            snap["profile"] = RanchProfileName();
+            snap["money"] = 0;
+            snap["exists"] = false;
+            try
+            {
+                string path = RanchProfilePath();
+                if (path.Length == 0 || !File.Exists(path)) return snap;
+                string[] lines = File.ReadAllLines(path);
+                snap["exists"] = true;
+                if (lines.Length >= 61)
+                {
+                    int money = 0;
+                    try { money = Convert.ToInt32(lines[60].Trim()); } catch { money = 0; }
+                    snap["money"] = money;
+                }
+            }
+            catch { }
+            return snap;
+        }
+
+        private static string[] ReadRanchLines(out string path)
+        {
+            path = RanchProfilePath();
+            if (path.Length == 0) throw new Exception("Perfil do Battle Ranch não encontrado. Abra o jogo uma vez e crie um perfil.");
+            if (!File.Exists(path)) throw new Exception("Save do perfil não encontrado: " + path);
+            return File.ReadAllLines(path);
+        }
+
+        private static void WriteRanchLines(string path, string[] lines)
+        {
+            // Preserve CRLF style used by the game
+            File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", Encoding.ASCII);
+        }
+
+        private Dictionary<string, object> ApplyRanchAction(string key, int intVal)
+        {
+            // The game keeps its own copy of the profile in memory and can overwrite edits.
+            // Enforce this on the host as well as in the interface.
+            if (key != "openProfileFolder" && RanchRunning())
+                throw new Exception("Feche o Battle Ranch antes de alterar o perfil salvo.");
+            string path;
+            string[] lines = ReadRanchLines(out path);
+            if (lines.Length < 92) throw new Exception("Arquivo de perfil inesperado (curto demais).");
+
+            if (key == "setMoney")
+            {
+                int money = Math.Max(0, intVal);
+                lines[60] = money.ToString();
+            }
+            else if (key == "addMoney")
+            {
+                int cur = 0;
+                try { cur = Convert.ToInt32(lines[60].Trim()); } catch { cur = 0; }
+                long next = (long)cur + (long)intVal;
+                if (next < 0) next = 0;
+                if (next > 999999999) next = 999999999;
+                lines[60] = ((int)next).ToString();
+            }
+            else if (key == "unlockAllWeapons")
+            {
+                // 24 slots (line 64)
+                lines[63] = string.Join(",", Repeat("1", 24));
+            }
+            else if (key == "unlockAllTrophies")
+            {
+                // 16 slots (line 90)
+                lines[89] = string.Join(",", Repeat("1", 16));
+            }
+            else if (key == "unlockAllModes")
+            {
+                // mode states line 62: 9 values -> set to 2 (unlocked)
+                lines[61] = string.Join(",", Repeat("2", 9));
+                // feature states line 63: 7 values -> set to 1
+                lines[62] = string.Join(",", Repeat("1", 7));
+                // unlock garden2 line 69
+                lines[68] = "1";
+                // seeds unlocked line 70: 18 values
+                lines[69] = string.Join(",", Repeat("1", 18));
+                // sheep/cow/hen unlocked small arrays
+                lines[71] = string.Join(",", Repeat("1", 2));
+                lines[73] = string.Join(",", Repeat("1", 2));
+                lines[75] = string.Join(",", Repeat("1", 2));
+            }
+            else if (key == "openProfileFolder")
+            {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true });
+                var ok = new Dictionary<string, object>();
+                ok["ok"] = true;
+                ok["profile"] = RanchProfileName();
+                ok["path"] = path;
+                return ok;
+            }
+            else
+            {
+                throw new Exception("Ação desconhecida: " + key);
+            }
+
+            // Keep the exact original bytes before every edit. Never write if backup fails.
+            if (RanchRunning())
+                throw new Exception("Feche o Battle Ranch antes de alterar o perfil salvo.");
+            string backupDir = Path.Combine(Path.GetDirectoryName(path), "MegaTrainer-backups");
+            Directory.CreateDirectory(backupDir);
+            string backupPath = Path.Combine(backupDir, Path.GetFileName(path) + "." + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff") + ".bak");
+            File.Copy(path, backupPath, false);
+
+            WriteRanchLines(path, lines);
+            return ReadRanchProfile();
+        }
+
+        private static string[] Repeat(string value, int count)
+        {
+            string[] arr = new string[count];
+            for (int i = 0; i < count; i++) arr[i] = value;
+            return arr;
+        }
+
         private void LaunchGame()
         {
             try
@@ -626,7 +1025,7 @@ namespace SfbTrainerHost
             catch { }
         }
 
-        private void LaunchById(string id)
+                private void LaunchById(string id)
         {
             if (string.IsNullOrEmpty(id) || id == "sfb")
             {
@@ -646,6 +1045,19 @@ namespace SfbTrainerHost
             if (id == "sobrenatural")
             {
                 OpenUrl("http://127.0.0.1:" + HttpPort + "/play/sobrenatural/");
+                return;
+            }
+            if (id == "ranch")
+            {
+                try
+                {
+                    if (RanchRunning()) return;
+                    OpenUrl("steam://rungameid/" + RanchSteamAppId);
+                    return;
+                }
+                catch { }
+                if (File.Exists(RanchExePath))
+                    OpenUrl(RanchExePath);
                 return;
             }
             if (id.StartsWith("steam-"))
@@ -749,13 +1161,17 @@ namespace SfbTrainerHost
             return copy;
         }
 
-        private Dictionary<string, object> BuildCatalog()
+                private Dictionary<string, object> BuildCatalog()
         {
             var games = new List<Dictionary<string, object>>();
             games.Add(Featured("sfb", "Super Farming Boy", "unity", _gameRunning, _bridgeConnected));
-            games.Add(Featured("mare", "Maré Perdida", "web", WebConnected("mare"), WebConnected("mare")));
+            games.Add(Featured("mare", "Mar? Perdida", "web", WebConnected("mare"), WebConnected("mare")));
             bool specOn = WebConnected("spec");
             games.Add(Featured("spec", "Operação Spec Hero", "web", specOn, specOn));
+            bool ranchOn = RanchRunning();
+            var ranch = Featured("ranch", "Battle Ranch: Pigs vs Plants", "save", ranchOn, ranchOn);
+            ranch["snapshot"] = ReadRanchProfile();
+            games.Add(ranch);
             games.Add(Featured("sobrenatural", "Sobrenatural: Estradas das Trevas", "web", false, false));
             foreach (var steam in _steamGames)
                 games.Add(steam);
@@ -956,6 +1372,69 @@ namespace SfbTrainerHost
                     if (req.Method == "POST" && req.Path == "/api/web/cmd")
                     {
                         HandleWebCmd(stream, req);
+                        return;
+                    }
+
+                    if (req.Method == "GET" && req.Path == "/api/ranch/state")
+                    {
+                        var snap = ReadRanchProfile();
+                        snap["ok"] = true;
+                        WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(snap)));
+                        return;
+                    }
+
+                    if (req.Method == "POST" && req.Path == "/api/ranch/action")
+                    {
+                        var body = ReadBody(req);
+                        string key = Convert.ToString(body.ContainsKey("key") ? body["key"] : "");
+                        int intVal = body.ContainsKey("intVal") ? Convert.ToInt32(body["intVal"]) : 0;
+                        try
+                        {
+                            var snap = ApplyRanchAction(key, intVal);
+                            PlayChimeForMod(true);
+                            var payload = new Dictionary<string, object>();
+                            payload["ok"] = true;
+                            payload["snapshot"] = snap;
+                            WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(payload)));
+                        }
+                        catch (Exception ex)
+                        {
+                            WriteJsonOk(stream, false, ex.Message);
+                        }
+                        return;
+                    }
+
+                    if (req.Method == "POST" && req.Path == "/api/ranch/live-money")
+                    {
+                        try
+                        {
+                            var body = ReadBody(req);
+                            string kind = Convert.ToString(body.ContainsKey("kind") ? body["kind"] : "add1000");
+                            Dictionary<string, object> result;
+                            if (kind == "waterAuto")
+                            {
+                                bool enabled = body.ContainsKey("enabled") && Convert.ToBoolean(body["enabled"]);
+                                SetRanchAutoWater(enabled);
+                                result = new Dictionary<string, object> { { "ok", true }, { "enabled", RanchAutoWaterEnabled } };
+                            }
+                            else if (kind == "grow")
+                                result = GrowRanchPlants();
+                            else if (kind == "auto")
+                            {
+                                bool enabled = body.ContainsKey("enabled") && Convert.ToBoolean(body["enabled"]);
+                                SetRanchAutoMoney(enabled);
+                                result = new Dictionary<string, object> { { "ok", true }, { "enabled", RanchAutoMoneyEnabled } };
+                            }
+                            else
+                            {
+                                int amount = kind == "add1000" || kind == "score1000" ? 1000 : kind == "add10000" || kind == "score10000" ? 10000 : kind == "max" ? 9999999 : 0;
+                                if (amount == 0) throw new Exception("Comando de dinheiro desconhecido.");
+                                result = kind.StartsWith("score") ? AddRanchLiveScore(amount) : AddRanchLiveMoney(amount);
+                            }
+                            PlayChimeForMod(true);
+                            WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(result)));
+                        }
+                        catch (Exception ex) { WriteJsonOk(stream, false, ex.Message); }
                         return;
                     }
 

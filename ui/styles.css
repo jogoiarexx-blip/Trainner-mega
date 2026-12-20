@@ -1412,6 +1412,7 @@ html, body {
 .glyph-sfb { background: #14532d; color: #bbf7d0; }
 .glyph-mare { background: #0e4f6e; color: #bae6fd; }
 .glyph-spec { background: #3f6212; color: #d9f99d; }
+.glyph-ranch { background: #92400e; color: #fde68a; }
 .glyph-sobrenatural { background: #4c1d95; color: #ddd6fe; }
 .glyph-steam { background: #1e293b; color: #cbd5e1; }
 
@@ -1535,6 +1536,7 @@ body.is-home .library-view {
 .card-sfb { --card-a: #166534; --card-b: #052e16; }
 .card-mare { --card-a: #0369a1; --card-b: #082f49; }
 .card-spec { --card-a: #4d7c0f; --card-b: #14532d; }
+.card-ranch { --card-a: #b45309; --card-b: #451a03; }
 .card-sobrenatural { --card-a: #6d28d9; --card-b: #1e1b4b; }
 .card-steam { --card-a: #334155; --card-b: #0f172a; }
 

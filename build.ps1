@@ -15,6 +15,7 @@ $root = $PSScriptRoot
   /r:"$m\UnityEngine.TextRenderingModule.dll" `
   /r:"$m\UnityEngine.UI.dll" `
   /out:"$root\dist\SfbTrainerBridge.dll" "$root\src\bridge\SfbTrainerBridge.cs"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar a ponte (código $LASTEXITCODE)." }
 
 $icoArg = @()
 $icoPath = "$root\ui\assets\app.ico"
@@ -27,5 +28,6 @@ if (Test-Path $icoPath) { $icoArg = @("/win32icon:$icoPath") }
   /r:System.Windows.Forms.dll `
   /r:System.Web.Extensions.dll `
   /out:"$root\dist\SfbTrainerHost.exe" "$root\src\host\SfbTrainerHost.cs"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o trainer (código $LASTEXITCODE). Feche o trainer antes de compilar." }
 
 Write-Host "Build concluido com sucesso em $root\dist"

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wand Trainer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <svg class="brand-logo" viewBox="0 0 110 24" aria-hidden="true">
+            <path d="M2 5h4.5l4.2 10.5L15 5h4l4.3 10.5L27.5 5H32l-6.6 15h-4l-4.4-10.2L12.6 20h-4L2 5z" fill="#fff"/>
+            <path d="M36 20l6.8-15h4.4L54 20h-4.4l-1.3-3.2h-6.8L40.2 20H36zm7-6.6h4l-2-5-2 5z" fill="#fff"/>
+            <path d="M57 5h4.2l7.5 9.2V5H73v15h-4l-7.7-9.4V20H57V5z" fill="#fff"/>
+            <path d="M77 5h6.5c5.2 0 8.5 3 8.5 7.5S88.7 20 83.5 20H77V5zm4.2 3.5v8h2.3c2.7 0 4.3-1.5 4.3-4s-1.6-4-4.3-4h-2.3z" fill="#2dd4bf"/>
+          </svg>
+          <span class="brand-sub">Trainer</span>
+        </div>
+        <div class="nav-arrows">
+          <button class="icon-btn" id="btnBack" title="Voltar">←</button>
+          <button class="icon-btn" id="btnFwd" title="Avançar">→</button>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button class="home-pill" id="btnHome" title="Início">⌂</button>
+        <div class="global-search">
+          <span class="search-ico">⌕</span>
+          <input id="globalSearch" type="text" placeholder="Buscar mods, poderes ou atalhos..." autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="conn-pill" id="connPill">
+          <span class="conn-dot"></span>
+          <span id="connText">Escolha um jogo</span>
+        </div>
+        <button class="pro-badge" id="btnPresetHero" title="Ativar pacote Fazenda Livre">
+          <span class="pro-sub">MODO</span>
+          <span class="pro-main" id="presetLabel">FAZENDA LIVRE</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar-left">
+        <div class="mini-game-card">
+          <img src="assets/cover.jpg" alt="" class="mini-cover" id="miniCover" />
+          <span class="mini-title" id="miniTitle">Início</span>
+          <button class="mini-dot-btn" id="btnSidebarInject" title="Reconectar ponte">•••</button>
+          <button class="mini-play-btn" id="btnSidebarPlay" title="Iniciar jogo">▶</button>
+        </div>
+
+        <nav class="side-nav">
+          <button class="side-item active" data-view="mods">
+            <span class="side-ico">☷</span>
+            <span>Personalizar</span>
+          </button>
+          <button class="side-item" data-view="world">
+            <span class="side-ico">🗺</span>
+            <span>Mundo &amp; Clima</span>
+            <span class="tag-new">AO VIVO</span>
+          </button>
+          <button class="side-item" data-view="presets">
+            <span class="side-ico">⚡</span>
+            <span>Destaques</span>
+            <span class="tag-new">PRESETS</span>
+          </button>
+          <button class="side-item" data-view="help">
+            <span class="side-ico">?</span>
+            <span>Atalhos &amp; Ajuda</span>
+          </button>
+        </nav>
+
+        <div class="side-divider"></div>
+
+        <div class="my-games-head">
+          <span>MEUS JOGOS <em id="gamesCount">4</em></span>
+        </div>
+        <div class="my-games-list" id="gameList"></div>
+      </aside>
+
+      <!-- Main Center Column -->
+      <main class="main-panel">
+        <div class="hero-backdrop" style="background-image: url('assets/hero.jpg');"></div>
+        <div class="hero-vignette"></div>
+
+        <div class="main-scroll">
+          <!-- Game Header -->
+          <section class="game-hero">
+            <img src="assets/cover.jpg" alt="" class="hero-cover" id="heroCover" />
+            <div class="hero-meta">
+              <div class="hero-title-row">
+                <h1 id="heroTitle">Super Farming Boy</h1>
+                <span class="hero-stats" id="heroStats">Unity Mono · Steam App 659300 · Ponte local</span>
+              </div>
+              <div class="hero-actions-row">
+                <div class="play-split">
+                  <button class="btn-play" id="btnPlayGame">
+                    <span class="play-tri" id="playTri">▶</span>
+                    <span id="playLabel">Jogar</span>
+                  </button>
+                  <button class="btn-play-caret" id="btnForceInject" title="Forçar conexão com SFB.exe aberto">▾</button>
+                </div>
+
+                <div class="hero-right-controls">
+                  <button class="icon-circle" id="btnResetAll" title="Desativar todos os mods">↺</button>
+                  <label class="save-mods-pill">
+                    <input type="checkbox" id="chkSaveMods" checked />
+                    <span class="mini-switch"></span>
+                    <span>Salvar mods</span>
+                    <span class="badge-pro">AUTO</span>
+                  </label>
+                  <button class="pill-btn" id="btnOpenHelp">? Ajuda</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Filter & Search Bar -->
+          <section class="filter-bar" id="filterBar">
+            <div class="cat-pills" id="catPills">
+              <button class="cat-pill active" data-cat="all">⊞ Todos</button>
+              <button class="cat-pill" data-cat="player">Jogador</button>
+              <button class="cat-pill" data-cat="economy">Economia</button>
+              <button class="cat-pill" data-cat="powers">Poderes</button>
+              <button class="cat-pill" data-cat="world">Fazenda &amp; Tempo</button>
+              <button class="cat-pill" data-cat="combat">Combate</button>
+            </div>
+            <div class="mod-search-wrap">
+              <span class="search-ico">⌕</span>
+              <input id="modSearch" type="text" placeholder="Buscar em 27 mods" autocomplete="off" />
+            </div>
+          </section>
+
+          <!-- Dynamic Views -->
+          <div id="libraryView" class="library-view"></div>
+          <div id="modsContainer" class="mods-container"></div>
+
+          <div id="secondaryView" class="secondary-view hidden"></div>
+        </div>
+      </main>
+
+      <!-- Right Sidebar -->
+      <aside class="sidebar-right">
+        <div class="map-card">
+          <div class="map-card-bg" style="background-image: url('assets/header.jpg');"></div>
+          <div class="map-card-overlay">
+            <div class="map-card-head">
+              <span class="map-pin">📍 Telemetria da Fazenda</span>
+              <span class="live-chip" id="liveChip">OFFLINE</span>
+            </div>
+            <div class="telemetry-grid">
+              <div class="tel-box">
+                <span class="tel-lbl">Estamina</span>
+                <strong id="telStamina">—</strong>
+              </div>
+              <div class="tel-box">
+                <span class="tel-lbl">Oxigênio</span>
+                <strong id="telOxygen">—</strong>
+              </div>
+              <div class="tel-box">
+                <span class="tel-lbl">Moedas</span>
+                <strong id="telCoins">—</strong>
+              </div>
+              <div class="tel-box">
+                <span class="tel-lbl">Madeira</span>
+                <strong id="telWood">—</strong>
+              </div>
+            </div>
+            <div class="map-footer">
+              <span id="telWorld">Dia — · Estação —</span>
+              <span class="wand-mini">WAND</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="right-panel-card">
+          <div class="rpc-head">
+            <h3>Atalhos &amp; Presets Rápidos</h3>
+            <span class="rpc-sub" id="bridgeBadge">Ponte inativa</span>
+          </div>
+          <div class="preset-stack" id="presetStack">
+            <button class="preset-btn" data-preset="zen">
+              <div>
+                <strong>Fazenda Sem Limites</strong>
+                <span>Estamina, O₂, Sem Pragas e Relógio Congelado</span>
+              </div>
+              <span>⚡</span>
+            </button>
+            <button class="preset-btn" data-preset="super">
+              <div>
+                <strong>Combo de Superferramentas</strong>
+                <span>Super Água, Super Arado, Laser e Colheita em Cruz</span>
+              </div>
+              <span>★</span>
+            </button>
+            <button class="preset-btn" data-preset="rich">
+              <div>
+                <strong>Caixa Reforçado (+10k / Max)</strong>
+                <span>+10.000 Moedas, +500 Madeira e Ferramentas Máx.</span>
+              </div>
+              <span>💰</span>
+            </button>
+          </div>
+
+          <div class="status-note" id="statusNote">
+            Clique em <strong>Jogar</strong> ou abra o jogo pela Steam. O trainer conecta sozinho em 2 segundos.
+          </div>
+        </div>
+
+        <div class="bottom-promo">
+          <div>
+            <strong id="promoTitle">Wand Trainer</strong>
+            <span id="promoText">Seus jogos com mods. Os outros só abrem daqui.</span>
+          </div>
+          <button class="promo-btn" id="btnPromoReset">LIMPAR MODS</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal para editar atalho -->
+  <div class="modal-backdrop hidden" id="hotkeyModal">
+    <div class="modal-card">
+      <h3>Definir tecla de atalho</h3>
+      <p id="hotkeyModalLabel">Pressione a nova tecla (ex: F1, F8, Shift+F4) ou Esc para cancelar.</p>
+      <div class="hotkey-preview" id="hotkeyPreview">Aguardando tecla...</div>
+      <div class="modal-actions">
+        <button class="pill-btn" id="btnClearHotkey">Remover</button>
+        <button class="pill-btn" id="btnCancelHotkey">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ajuda -->
+  <div class="modal-backdrop hidden" id="helpModal">
+    <div class="modal-card help-modal-card">
+      <h3>Como funciona o Trainer</h3>
+      <ul>
+        <li><strong>Seus jogos:</strong> Super Farming Boy, Maré Perdida e o treino do Operação Spec Hero aceitam mods. Sobrenatural abre daqui, ainda sem ponte de mods.</li>
+        <li><strong>Outros jogos do PC:</strong> a estante abre o jogo pela Steam. Não há mods nesses títulos, e nada mexe em partida online contra outras pessoas.</li>
+        <li><strong>Spec Hero:</strong> os mods só valem no treino com bots. Se a partida for online, o jogo ignora os mods.</li>
+        <li><strong>Atalhos:</strong> no Super Farming Boy, teclas como <code>F1</code>–<code>F12</code> funcionam com o jogo em tela cheia.</li>
+      </ul>
+      <div class="modal-actions">
+        <button class="btn-play" id="btnCloseHelp">Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

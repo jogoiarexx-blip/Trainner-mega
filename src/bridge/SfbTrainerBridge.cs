@@ -18,13 +18,13 @@ namespace SfbTrainer
         public static void Init()
         {
             if (_hostObj != null) return;
-            var existing = GameObject.Find("__SfbWandTrainerBridge");
+            var existing = GameObject.Find("__SfbMegaTrainerBridge");
             if (existing != null)
             {
                 _hostObj = existing;
                 return;
             }
-            _hostObj = new GameObject("__SfbWandTrainerBridge");
+            _hostObj = new GameObject("__SfbMegaTrainerBridge");
             UnityEngine.Object.DontDestroyOnLoad(_hostObj);
             _hostObj.hideFlags = HideFlags.HideAndDontSave;
             _hostObj.AddComponent<TrainerBehaviour>();
@@ -113,7 +113,7 @@ namespace SfbTrainer
         private bool _appliedTimeFreeze = false;
         private int _lastTrackedCoins = -1;
 
-        // In-game Wand HUD toast
+        // In-game Mega HUD toast
         private string _toastText = "";
         private float _toastTimer = 0f;
         private Texture2D _bgTex;
@@ -131,7 +131,7 @@ namespace SfbTrainer
                 _listener.Start();
                 _serverThread = new Thread(ServerLoop) { IsBackground = true };
                 _serverThread.Start();
-                ShowToast("WAND Trainer Conectado");
+                ShowToast("Mega Trainer Conectado");
             }
             catch (Exception ex)
             {
@@ -199,10 +199,14 @@ namespace SfbTrainer
                         {
                             try { ExecuteOnMainThread(cmd); }
                             catch (Exception ex) { _status.lastError = ex.Message; }
-                            finally { done.Set(); }
+                            finally
+                            {
+                                // Unity game state must only be read on Unity's main thread.
+                                RefreshTelemetrySnapshot();
+                                done.Set();
+                            }
                         });
                         done.Wait(1500);
-                        RefreshTelemetrySnapshot();
                         lock (_stateLock)
                         {
                             writer.WriteLine(_cachedJson);

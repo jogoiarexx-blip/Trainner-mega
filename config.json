@@ -1,1 +1,29 @@
-{"saveMods":true,"pinned":["infiniteStamina","infiniteOxygen","speedMultiplier","freezeTime"],"toggles":{},"hotkeys":{"infiniteStamina":"F1","infiniteOxygen":"F2","infiniteFever":"F3","speedMultiplier_up":"F4","speedMultiplier_down":"Shift+F4","gameSpeed_up":"F5","gameSpeed_down":"Shift+F5","addCoins":"F6","freezeTime":"F7","growAllCrops":"F8","skipDay":"F9","removeCropEaters":"F10","neverTired":"F11","autoGrowCrops":"F12"},"modSound":true}
+{
+    "saveMods":  true,
+    "modSound":  true,
+    "pinned":  [
+                   "infiniteStamina",
+                   "infiniteOxygen",
+                   "speedMultiplier",
+                   "freezeTime"
+               ],
+    "toggles":  {
+
+                },
+    "hotkeys":  {
+                    "infiniteStamina":  "F1",
+                    "infiniteOxygen":  "F2",
+                    "infiniteFever":  "F3",
+                    "speedMultiplier_up":  "F4",
+                    "speedMultiplier_down":  "Shift+F4",
+                    "gameSpeed_up":  "F5",
+                    "gameSpeed_down":  "Shift+F5",
+                    "addCoins":  "F6",
+                    "freezeTime":  "F7",
+                    "growAllCrops":  "F8",
+                    "skipDay":  "F9",
+                    "removeCropEaters":  "F10",
+                    "neverTired":  "F11",
+                    "autoGrowCrops":  "F12"
+                }
+}

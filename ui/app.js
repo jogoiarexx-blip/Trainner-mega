@@ -83,6 +83,7 @@
     { id: "sfb", name: "Super Farming Boy", short: "Super Farming", glyph: "S", blurb: "Fazenda na Steam", note: "Ponte dentro do jogo. Não mexe nos arquivos da Steam." },
     { id: "mare", name: "Maré Perdida", short: "Maré Perdida", glyph: "M", blurb: "Sobrevivência no mar", note: "Abre a cópia local. Os mods valem enquanto o trainer estiver aberto." },
     { id: "spec", name: "Operação Spec Hero", short: "Spec Hero", glyph: "O", blurb: "Treino com bots", note: "Mods só no treino com bots. Em partida online o jogo ignora tudo, para não afetar outras pessoas." },
+    { id: "ranch", name: "Battle Ranch: Pigs vs Plants", short: "Battle Ranch", glyph: "B", blurb: "Defesa da fazenda", note: "Use dinheiro da fase com o jogo aberto. Para alterar o perfil salvo, feche o jogo antes." },
     { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." }
   ];
 
@@ -119,6 +120,24 @@
     { id: "fastSkills", cat: "player", section: "Treino com bots", name: "Habilidades sem Espera", type: "toggle", info: "Zera a espera das habilidades no treino." },
     { id: "fillHp", cat: "player", section: "Treino com bots", name: "Curar Agora", type: "action", actionKey: "fillHp", btnLabel: "Curar", info: "Enche a vida uma vez." },
     { id: "addCredits", cat: "economy", section: "Créditos do treino", name: "Adicionar +500 Créditos", type: "action", actionKey: "addCredits", intVal: 500, btnLabel: "+500", info: "Soma créditos só na partida local contra bots." }
+  ];
+
+  const RANCH_MODS = [
+    { id: "modSound", cat: "profile", section: "Perfil e Save", name: "Som ao Ligar o Mod", type: "toggle", info: "Toca um som curto quando um mod liga ou desliga." },
+    { id: "liveAddMoney", cat: "profile", section: "Durante a fase", name: "+1.000 Dinheiro da Fase (F1)", type: "action", actionKey: "liveAddMoney", btnLabel: "+1.000", info: "Durante a fase, aperte F1 com o jogo em foco." },
+    { id: "liveAddMore", cat: "profile", section: "Durante a fase", name: "+10.000 Dinheiro da Fase (F2)", type: "action", actionKey: "liveAddMore", btnLabel: "+10.000", info: "Durante a fase, aperte F2 com o jogo em foco." },
+    { id: "liveMaxMoney", cat: "profile", section: "Durante a fase", name: "Dinheiro no Máximo (F3)", type: "action", actionKey: "liveMaxMoney", btnLabel: "Máximo", info: "Enche o dinheiro da fase uma vez. Atalho F3." },
+    { id: "ranchAutoMoney", cat: "profile", section: "Durante a fase", name: "Dinheiro Sempre Cheio (F4)", type: "toggle", info: "Mantém o dinheiro da fase no máximo. Aperte F4 para ligar ou desligar." },
+    { id: "liveScore1000", cat: "profile", section: "Durante a fase", name: "+1.000 Score (F5)", type: "action", actionKey: "liveScore1000", btnLabel: "+1.000", info: "Adiciona 1.000 pontos ao score da fase. Atalho F5." },
+    { id: "liveScore10000", cat: "profile", section: "Durante a fase", name: "+10.000 Score (F6)", type: "action", actionKey: "liveScore10000", btnLabel: "+10.000", info: "Adiciona 10.000 pontos ao score da fase. Atalho F6." },
+    { id: "liveGrowPlants", cat: "profile", section: "Durante a fase", name: "Crescer Plantas Regadas (F7)", type: "action", actionKey: "liveGrowPlants", btnLabel: "Crescer", info: "Acelera as plantas que já foram regadas na fase de batalha. Aperte F7 com o jogo em foco." },
+    { id: "ranchAutoWater", cat: "profile", section: "Durante a fase", name: "Rega Automática (F8)", type: "toggle", info: "Rega plantas automaticamente na fase de batalha. Aperte F8 para ligar ou desligar." },
+    { id: "setMoney", cat: "profile", section: "Perfil e Save", name: "Definir Dinheiro (Save)", type: "inputAction", actionKey: "setMoney", defaultVal: 999999, btnLabel: "Definir", info: "Altera o dinheiro no perfil salvo. Funciona melhor com o jogo FECHADO; abra o jogo depois." },
+    { id: "addMoney", cat: "profile", section: "Perfil e Save", name: "Adicionar +100.000 Dinheiro", type: "action", actionKey: "addMoney", intVal: 100000, btnLabel: "+100.000", info: "Soma dinheiro no perfil salvo. Feche o jogo antes de aplicar." },
+    { id: "unlockAllWeapons", cat: "profile", section: "Perfil e Save", name: "Desbloquear Todas as Armas", type: "action", actionKey: "unlockAllWeapons", btnLabel: "Desbloquear", info: "Marca todas as armas como desbloqueadas no perfil salvo." },
+    { id: "unlockAllModes", cat: "profile", section: "Perfil e Save", name: "Liberar Modos e Recursos", type: "action", actionKey: "unlockAllModes", btnLabel: "Liberar", info: "Libera modos, loja, jardim/rancho e funções do perfil salvo." },
+    { id: "unlockAllTrophies", cat: "profile", section: "Perfil e Save", name: "Desbloquear Troféus", type: "action", actionKey: "unlockAllTrophies", btnLabel: "Desbloquear", info: "Marca troféus como desbloqueados no perfil salvo." },
+    { id: "openProfileFolder", cat: "profile", section: "Perfil e Save", name: "Abrir Pasta do Perfil", type: "action", actionKey: "openProfileFolder", btnLabel: "Abrir", info: "Abre a pasta onde o Battle Ranch guarda o perfil/saves." }
   ];
 
   const state = {
@@ -158,6 +177,7 @@
   function activeMods() {
     if (state.gameId === "mare") return MARE_MODS;
     if (state.gameId === "spec") return SPEC_MODS;
+    if (state.gameId === "ranch") return RANCH_MODS;
     if (state.gameId === "sfb") return MODS;
     return [];
   }
@@ -181,6 +201,7 @@
   function canUseMods() {
     if (!activeMods().length) return false;
     if (state.gameId === "spec" && snapshotOf("spec").online) return false;
+    if (state.gameId === "ranch") return true;
     return gameConnected(state.gameId);
   }
 
@@ -202,6 +223,8 @@
 
   async function sendToggle(key, value) {
     if (isSfb()) return postJson("/api/toggle", { key, value });
+    if (state.gameId === "ranch" && key === "ranchAutoMoney") return postJson("/api/ranch/live-money", { kind: "auto", enabled: value });
+    if (state.gameId === "ranch" && key === "ranchAutoWater") return postJson("/api/ranch/live-money", { kind: "waterAuto", enabled: value });
     desiredBag()[key] = value;
     return postJson("/api/web/cmd", { game: state.gameId, kind: "toggle", key, boolVal: value });
   }
@@ -214,6 +237,17 @@
 
   async function sendAction(key, intVal) {
     if (isSfb()) return postJson("/api/action", { key, intVal: intVal || 0 });
+    if (state.gameId === "ranch") {
+      if (key === "liveAddMoney" || key === "liveAddMore" || key === "liveMaxMoney") return postJson("/api/ranch/live-money", { kind: key === "liveAddMoney" ? "add1000" : key === "liveAddMore" ? "add10000" : "max" });
+      if (key === "liveScore1000" || key === "liveScore10000") return postJson("/api/ranch/live-money", { kind: key === "liveScore1000" ? "score1000" : "score10000" });
+      if (key === "liveGrowPlants") return postJson("/api/ranch/live-money", { kind: "grow" });
+      const res = await postJson("/api/ranch/action", { key, intVal: intVal || 0 });
+      if (res && res.snapshot) {
+        const row = catalogById("ranch");
+        if (row) row.snapshot = res.snapshot;
+      }
+      return res;
+    }
     return postJson("/api/web/cmd", { game: state.gameId, kind: "action", key, intVal: intVal || 0 });
   }
 
@@ -231,9 +265,9 @@
     $("heroCover").style.display = cover ? "" : "none";
     if (cover) $("heroCover").src = cover;
     $("miniCover").style.visibility = state.gameId === "sfb" && state.screen === "game" ? "visible" : "hidden";
-    const presetName = state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : "FAZENDA LIVRE";
+    const presetName = state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : state.gameId === "ranch" ? "FAZENDA TURBINADA" : "FAZENDA LIVRE";
     $("presetLabel").textContent = state.screen === "home" ? "ESTANTE" : (activeMods().length ? presetName : "ABRIR");
-    $("promoTitle").textContent = state.screen === "home" ? "Wand Trainer" : name;
+    $("promoTitle").textContent = state.screen === "home" ? "Mega Trainer" : name;
     $("promoText").textContent = state.screen === "home"
       ? "Seus jogos com mods. Os outros só abrem daqui."
       : (meta ? meta.blurb : "Atalho para a Steam, sem alterar o jogo.");
@@ -252,7 +286,7 @@
     activeMods().forEach((m) => {
       if (seen[m.cat]) return;
       seen[m.cat] = true;
-      const labels = { player: "Jogador", economy: "Economia", powers: "Poderes", world: "Mundo", combat: "Combate", vitals: "Sobrevivência", threat: "Tubarão" };
+      const labels = { player: "Jogador", economy: "Economia", powers: "Poderes", world: "Mundo", combat: "Combate", vitals: "Sobrevivência", threat: "Tubarão", profile: "Perfil/Save" };
       cats.push({ id: m.cat, label: labels[m.cat] || m.cat });
     });
     if (state.activeCat !== "all" && !cats.some((c) => c.id === state.activeCat)) state.activeCat = "all";
@@ -287,6 +321,10 @@
     } else if (state.gameId === "spec") {
       html = `<button class="preset-btn" data-preset="zen"><div><strong>Treino livre</strong><span>Vida, munição e recarga só contra bots</span></div><span>⚡</span></button>
         <button class="preset-btn" data-act="addCredits"><div><strong>+500 créditos</strong><span>Só na partida local</span></div><span>+</span></button>`;
+    } else if (state.gameId === "ranch") {
+      html = `<button class="preset-btn" data-act="addMoney" data-int="100000"><div><strong>+100.000 dinheiro</strong><span>Soma no perfil salvo (feche o jogo antes)</span></div><span>💰</span></button>
+        <button class="preset-btn" data-act="unlockAllWeapons"><div><strong>Desbloquear armas</strong><span>Libera armas no perfil salvo</span></div><span>⚡</span></button>
+        <button class="preset-btn" data-act="unlockAllModes"><div><strong>Liberar modos/recursos</strong><span>Modos, loja e recursos no perfil</span></div><span>★</span></button>`;
     } else if (isSfb()) {
       html = `<button class="preset-btn" data-preset="zen"><div><strong>Fazenda Sem Limites</strong><span>Estamina, O₂, sem pragas e relógio parado</span></div><span>⚡</span></button>
         <button class="preset-btn" data-preset="super"><div><strong>Superferramentas</strong><span>Liga os 11 poderes de uma vez</span></div><span>★</span></button>
@@ -299,8 +337,11 @@
     box.querySelectorAll("[data-act]").forEach((btn) => {
       btn.onclick = async () => {
         if (!needGame()) return;
-        await sendAction(btn.dataset.act, btn.dataset.act === "addCredits" ? 500 : 0);
-        showToast("Ação enviada.");
+        if (state.gameId === "ranch" && btn.dataset.act !== "openProfileFolder" && snapshotOf("ranch").running) { showToast("Feche o Battle Ranch antes de aplicar mod no save."); return; }
+        const iv = btn.dataset.int ? parseInt(btn.dataset.int, 10) || 0 : (btn.dataset.act === "addCredits" ? 500 : 0);
+        const res = await sendAction(btn.dataset.act, iv);
+        if (res && res.ok === false) showToast(res.error || "Não deu certo.");
+        else showToast("Ação enviada." + (state.gameId === "ranch" ? " Abra o jogo para ver." : ""));
       };
     });
     box.querySelectorAll("[data-open]").forEach((btn) => { btn.onclick = () => selectGame(btn.dataset.open); });
@@ -444,23 +485,43 @@
       const snap = snapshotOf(state.gameId);
       const on = gameConnected(state.gameId);
       const meta = featuredById(state.gameId);
-      if (on) {
-        connPill.classList.add("connected");
-        connText.textContent = snap.online ? "Online · mods pausados" : "Conectado ao jogo";
-        liveChip.textContent = snap.online ? "ONLINE" : "AO VIVO";
-        liveChip.classList.add("on");
-        btnPlay.classList.add("connected");
-        playTri.textContent = "●";
-        playLabel.textContent = "Aberto";
+      if (state.gameId === "ranch") {
+        if (on) {
+          connPill.classList.add("running");
+          connText.textContent = "Jogo aberto · feche para editar o save";
+          liveChip.textContent = "ABERTO";
+          liveChip.classList.add("on");
+          btnPlay.classList.add("connected");
+          playTri.textContent = "●";
+          playLabel.textContent = "Aberto";
+        } else {
+          connText.textContent = (snap && snap.exists) ? "Perfil encontrado · pronto para mods" : "Perfil ainda não encontrado";
+          liveChip.textContent = (snap && snap.exists) ? "SAVE" : "OFFLINE";
+          liveChip.classList.toggle("on", !!(snap && snap.exists));
+          playTri.textContent = "▶";
+          playLabel.textContent = "Jogar";
+        }
+        bridgeBadge.textContent = (snap && snap.profile) ? `Perfil: ${snap.profile}` : "Save local";
+        $("statusNote").textContent = meta ? meta.note : "Mods por save local.";
       } else {
-        connText.textContent = meta ? "Aguardando o jogo" : "Pronto para abrir";
-        liveChip.textContent = "OFFLINE";
-        liveChip.classList.remove("on");
-        playTri.textContent = "▶";
-        playLabel.textContent = "Jogar";
+        if (on) {
+          connPill.classList.add("connected");
+          connText.textContent = snap.online ? "Online · mods pausados" : "Conectado ao jogo";
+          liveChip.textContent = snap.online ? "ONLINE" : "AO VIVO";
+          liveChip.classList.add("on");
+          btnPlay.classList.add("connected");
+          playTri.textContent = "●";
+          playLabel.textContent = "Aberto";
+        } else {
+          connText.textContent = meta ? "Aguardando o jogo" : "Pronto para abrir";
+          liveChip.textContent = "OFFLINE";
+          liveChip.classList.remove("on");
+          playTri.textContent = "▶";
+          playLabel.textContent = "Jogar";
+        }
+        bridgeBadge.textContent = on ? "Ponte local" : "Ponte inativa";
+        $("statusNote").textContent = meta ? meta.note : "Este jogo abre pela Steam. Sem mods neste título.";
       }
-      bridgeBadge.textContent = on ? "Ponte local" : "Ponte inativa";
-      $("statusNote").textContent = meta ? meta.note : "Este jogo abre pela Steam. Sem mods neste título.";
       if (state.gameId === "mare") {
         setTel(
           on && snap.inGame ? [snap.health, snap.hunger, snap.thirst, snap.oxygen] : ["—", "—", "—", "—"],
@@ -472,6 +533,14 @@
           on && snap.inGame ? [`${snap.hp} / ${snap.maxHp}`, snap.ammo, snap.credits, snap.hero || "—"] : ["—", "—", "—", "—"],
           on && snap.inGame ? (snap.online ? "Partida online: mods desligados." : `Fase ${snap.phase || "—"} · treino local`) : "Entre no treino com bots.",
           ["Vida", "Munição", "Créditos", "Agente"]
+        );
+      } else if (state.gameId === "ranch") {
+        const money = snap && snap.money != null ? Number(snap.money).toLocaleString("pt-BR") : "—";
+        const prof = snap && snap.profile ? snap.profile : "—";
+        setTel(
+          [money, prof, on ? "Sim" : "Não", snap && snap.exists ? "OK" : "—"],
+          on ? "Jogo aberto: feche antes de aplicar mods de save." : "Fechado: bom momento para aplicar mods no perfil salvo.",
+          ["Dinheiro", "Perfil", "Jogo aberto", "Save"]
         );
       } else {
         setTel(["—", "—", "—", "—"], meta ? meta.blurb : "Sem números ao vivo neste jogo.", ["—", "—", "—", "—"]);
@@ -526,6 +595,8 @@
 
   function getModValue(mod) {
     if (mod.id === "modSound") return state.config.modSound !== false;
+    if (state.gameId === "ranch" && mod.id === "ranchAutoMoney") return !!snapshotOf("ranch").ranchAutoMoney;
+    if (state.gameId === "ranch" && mod.id === "ranchAutoWater") return !!snapshotOf("ranch").ranchAutoWater;
     if (!isSfb()) {
       const bag = desiredBag();
       const snap = snapshotOf(state.gameId);
@@ -597,6 +668,14 @@
         }
         if (!needGame()) return;
         const next = !getModValue(mod);
+        if (state.gameId === "ranch" && (mod.id === "ranchAutoMoney" || mod.id === "ranchAutoWater")) {
+          const res = await sendToggle(mod.id, next);
+          if (!res || res.ok === false) { showToast((res && res.error) || "Falha ao aplicar."); return; }
+          snapshotOf("ranch")[mod.id] = !!res.enabled;
+          renderMods();
+          showToast(`${mod.name}: ${res.enabled ? "ON" : "OFF"}`);
+          return;
+        }
         if (isSfb()) state.bridge[mod.id] = next;
         else desiredBag()[mod.id] = next;
         renderMods();
@@ -635,8 +714,10 @@
       btn.textContent = mod.btnLabel || "Aplicar";
       btn.onclick = async () => {
         if (!needGame()) return;
-        await sendAction(mod.actionKey, mod.intVal || 0);
-        showToast(`${mod.name} executado!`);
+        if (state.gameId === "ranch" && mod.actionKey !== "openProfileFolder" && !["liveAddMoney", "liveAddMore", "liveMaxMoney", "liveScore1000", "liveScore10000", "liveGrowPlants"].includes(mod.actionKey) && snapshotOf("ranch").running) { showToast("Feche o Battle Ranch antes de aplicar mod no save."); return; }
+        const res = await sendAction(mod.actionKey, mod.intVal || 0);
+        if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
+        else showToast(`${mod.name} executado!`);
       };
       ctrl.appendChild(btn);
     } else if (mod.type === "inputAction") {
@@ -653,9 +734,11 @@
       btn.textContent = mod.btnLabel || "Definir";
       btn.onclick = async () => {
         if (!needGame()) return;
+        if (state.gameId === "ranch" && snapshotOf("ranch").running) { showToast("Feche o Battle Ranch antes de aplicar mod no save."); return; }
         const v = Math.max(0, parseInt(inp.value, 10) || 0);
-        await sendAction(mod.actionKey, v);
-        showToast(`${mod.name}: ${v.toLocaleString("pt-BR")}`);
+        const res = await sendAction(mod.actionKey, v);
+        if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
+        else showToast(`${mod.name}: ${v.toLocaleString("pt-BR")}`);
       };
       wrap.append(inp, btn);
       ctrl.appendChild(wrap);
