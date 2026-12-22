@@ -1,0 +1,5 @@
+﻿Treiner Mega - opção experimental Battle Ranch
+
+F10 enfraquece inimigos comuns para 1 ponto de vida enquanto estiver ligado. Pressione F10 de novo para parar. A vida já reduzida não é restaurada; chefes com vida especial podem não ser afetados. É necessário testar cada tipo de ataque: não há garantia de abate por um golpe. Recurso compatível somente com a versão do jogo validada pelo trainer. O jogo deve estar em foco para o atalho.
+
+Extraia todos os arquivos e execute Abrir Trainer.bat. Feche versões anteriores do trainer antes de abrir esta.

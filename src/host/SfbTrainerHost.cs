@@ -235,6 +235,8 @@ namespace SfbTrainerHost
             _running = false;
             SetRanchAutoMoney(false);
             SetRanchAutoWater(false);
+            try { SetRanchFast(false); } catch { }
+            SetRanchOneHit(false);
             try { if (_trayIcon != null) _trayIcon.Visible = false; } catch { }
             try { if (_httpListener != null) _httpListener.Stop(); } catch { }
             try { if (_hotkeyWindow != null) _hotkeyWindow.Dispose(); } catch { }
@@ -348,7 +350,7 @@ namespace SfbTrainerHost
                 map = new Dictionary<string, string>(_config.hotkeys);
             }
             // Share keys with existing shortcuts, choosing the game in focus.
-            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" })
+            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10" })
             {
                 string previous = null;
                 foreach (var item in map) if (string.Equals(item.Value, key, StringComparison.OrdinalIgnoreCase)) { previous = item.Key; break; }
@@ -378,7 +380,9 @@ namespace SfbTrainerHost
                         if (parts[1] == "F6") AddRanchLiveScore(10000);
                         if (parts[1] == "F7") GrowRanchPlants();
                         if (parts[1] == "F8") SetRanchAutoWater(!RanchAutoWaterEnabled);
-                        PlayChimeForMod(parts[1] == "F4" ? RanchAutoMoneyEnabled : parts[1] == "F8" ? RanchAutoWaterEnabled : true);
+                        if (parts[1] == "F9") SetRanchFast(!RanchFastEnabled);
+                        if (parts[1] == "F10") SetRanchOneHit(!RanchOneHitEnabled);
+                        PlayChimeForMod(parts[1] == "F4" ? RanchAutoMoneyEnabled : parts[1] == "F8" ? RanchAutoWaterEnabled : parts[1] == "F9" ? RanchFastEnabled : parts[1] == "F10" ? RanchOneHitEnabled : true);
                         return;
                     }
                 }
@@ -649,11 +653,151 @@ namespace SfbTrainerHost
         private const int RanchScoreRva = 0x40DC68;
         private const int RanchPlantListRva = 0x40E228;
         private const int RanchPlantClassRva = 0x3FC09C;
+        private const int RanchFrameDelayRva = 0x1B31AC;
         private static readonly object RanchLiveLock = new object();
         private static System.Threading.Timer RanchAutoMoneyTimer;
         private static volatile bool RanchAutoMoneyEnabled;
         private static System.Threading.Timer RanchAutoWaterTimer;
         private static volatile bool RanchAutoWaterEnabled;
+        private static volatile bool RanchFastEnabled;
+        private static int RanchFastPid;
+        private static volatile bool RanchOneHitEnabled;
+        private static System.Threading.Timer RanchOneHitTimer;
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "VirtualProtectEx")]
+        private static extern bool RanchProtect(IntPtr process, IntPtr address, UIntPtr size, uint protection, out uint oldProtection);
+        [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "FlushInstructionCache")]
+        private static extern bool RanchFlushCode(IntPtr process, IntPtr address, UIntPtr size);
+
+        private static void SetRanchFast(bool enabled)
+        {
+            lock (RanchLiveLock)
+            {
+                Process[] games = Process.GetProcessesByName("Battle Ranch");
+                if (games.Length != 1)
+                {
+                    RanchFastEnabled = false;
+                    RanchFastPid = 0;
+                    if (enabled) throw new Exception("Abra o Battle Ranch antes de acelerar a fase.");
+                    return;
+                }
+                using (Process game = games[0])
+                {
+                    if (!enabled && RanchFastPid != 0 && game.Id != RanchFastPid) { RanchFastEnabled = false; RanchFastPid = 0; return; }
+                    string hash;
+                    using (var file = File.OpenRead(game.MainModule.FileName))
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                        hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                    if (!string.Equals(hash, RanchSupportedHash, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Esta versão do Battle Ranch não é compatível com a velocidade 2×.");
+                    IntPtr handle = RanchOpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, game.Id);
+                    if (handle == IntPtr.Zero) throw new Exception("Não foi possível acessar o Battle Ranch.");
+                    try
+                    {
+                        IntPtr address = IntPtr.Add(game.MainModule.BaseAddress, RanchFrameDelayRva);
+                        byte[] current = ReadRanchBytes(handle, address, 10);
+                        byte[] expected = new byte[] { 0x6A, enabled ? (byte)0x37 : (byte)0x1B, 0xE8, 0x3D, 0x17, 0xFE, 0xFF, 0x83, 0xC4, 0x04 };
+                        bool matches = true;
+                        for (int i = 0; i < expected.Length; i++) if (current[i] != expected[i]) matches = false;
+                        if (!matches)
+                        {
+                            if (!enabled && !RanchFastEnabled) return;
+                            throw new Exception("A velocidade atual não pôde ser verificada. Reinicie o jogo.");
+                        }
+                        IntPtr immediate = IntPtr.Add(address, 1);
+                        uint previous;
+                        if (!RanchProtect(handle, immediate, (UIntPtr)1, 0x40, out previous)) throw new Exception("Não foi possível ajustar a velocidade.");
+                        try
+                        {
+                            byte[] value = new byte[] { enabled ? (byte)0x1B : (byte)0x37 };
+                            IntPtr count;
+                            if (!RanchWriteMemory(handle, immediate, value, 1, out count) || count.ToInt64() != 1)
+                                throw new Exception("Não foi possível confirmar a velocidade.");
+                            RanchFastEnabled = enabled;
+                            RanchFastPid = enabled ? game.Id : 0;
+                            if (!RanchFlushCode(handle, immediate, (UIntPtr)1)) throw new Exception("Não foi possível confirmar a velocidade. Reinicie o jogo.");
+                            if (ReadRanchBytes(handle, immediate, 1)[0] != value[0]) throw new Exception("Não foi possível confirmar a velocidade.");
+                        }
+                        finally { uint ignored; RanchProtect(handle, immediate, (UIntPtr)1, previous, out ignored); }
+                    }
+                    finally { RanchCloseHandle(handle); }
+                }
+            }
+        }
+
+        // Experimental: weakens regular enemies in memory; does not cover the separate boss health bar.
+        private static void SetRanchOneHit(bool enabled)
+        {
+            lock (RanchLiveLock)
+            {
+                if (!enabled)
+                {
+                    RanchOneHitEnabled = false;
+                    if (RanchOneHitTimer != null) RanchOneHitTimer.Dispose();
+                    RanchOneHitTimer = null;
+                    return;
+                }
+                WeakenRanchEnemies();
+                RanchOneHitEnabled = true;
+                if (RanchOneHitTimer == null)
+                    RanchOneHitTimer = new System.Threading.Timer(_ =>
+                    {
+                        lock (RanchLiveLock)
+                        {
+                            if (!RanchOneHitEnabled) return;
+                            try { WeakenRanchEnemies(); }
+                            catch { SetRanchOneHit(false); }
+                        }
+                    }, null, 250, 250);
+            }
+        }
+        private static void WeakenRanchEnemies()
+        {
+            Process[] games = Process.GetProcessesByName("Battle Ranch");
+            if (games.Length != 1) throw new Exception("Abra o Battle Ranch e entre em uma fase.");
+            using (Process game = games[0])
+            {
+                string hash;
+                using (var file = File.OpenRead(game.MainModule.FileName))
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                if (!string.Equals(hash, RanchSupportedHash, StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("Vers?o do Battle Ranch incompat?vel.");
+                long module = game.MainModule.BaseAddress.ToInt64();
+                IntPtr handle = RanchOpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, game.Id);
+                if (handle == IntPtr.Zero) throw new Exception("N?o foi poss?vel acessar o jogo.");
+                try
+                {
+                    uint list = BitConverter.ToUInt32(ReadRanchBytes(handle, new IntPtr(module + 0x40E258), 4), 0);
+                    uint head = BitConverter.ToUInt32(ReadRanchBytes(handle, RanchAddress(list + 8), 4), 0);
+                    uint node = BitConverter.ToUInt32(ReadRanchBytes(handle, RanchAddress(head + 12), 4), 0);
+                    var seen = new HashSet<uint>();
+                    while (node != head)
+                    {
+                        if (node == 0 || !seen.Add(node) || seen.Count > 200) throw new Exception("Lista de inimigos mudou.");
+                        byte[] link = ReadRanchBytes(handle, RanchAddress(node), 20);
+                        uint enemy = BitConverter.ToUInt32(link, 8);
+                        uint next = BitConverter.ToUInt32(link, 12);
+                        byte[] data = ReadRanchBytes(handle, RanchAddress(enemy), 156);
+                        uint type = BitConverter.ToUInt32(data, 0);
+                        uint id = BitConverter.ToUInt32(data, 148);
+                        int health = BitConverter.ToInt32(data, 152);
+                        if (type != module + 0x3FFB50) throw new Exception("Tipo de inimigo n?o reconhecido.");
+                        if (id != 398 && health > 1 && health <= 100000)
+                        {
+                            byte[] linkCheck = ReadRanchBytes(handle, RanchAddress(node), 20);
+                            byte[] check = ReadRanchBytes(handle, RanchAddress(enemy), 156);
+                            if (BitConverter.ToUInt32(linkCheck, 8) != enemy || BitConverter.ToUInt32(check, 0) != type || BitConverter.ToUInt32(check, 148) != id || BitConverter.ToInt32(check, 152) != health)
+                                throw new Exception("Um inimigo mudou durante a opera??o.");
+                            IntPtr count;
+                            if (!RanchWriteMemory(handle, RanchAddress(enemy + 152), BitConverter.GetBytes(1), 4, out count) || count.ToInt64() != 4)
+                                throw new Exception("N?o foi poss?vel ajustar um inimigo.");
+                        }
+                        node = next;
+                    }
+                }
+                finally { RanchCloseHandle(handle); }
+            }
+        }
 
         private static void SetRanchAutoWater(bool enabled)
         {
@@ -884,6 +1028,8 @@ namespace SfbTrainerHost
             snap["running"] = RanchRunning();
             snap["ranchAutoMoney"] = RanchAutoMoneyEnabled;
             snap["ranchAutoWater"] = RanchAutoWaterEnabled;
+            snap["ranchFast"] = RanchFastEnabled && RanchFastPid != 0 && RanchRunning();
+            snap["ranchOneHit"] = RanchOneHitEnabled && RanchRunning();
             snap["profile"] = RanchProfileName();
             snap["money"] = 0;
             snap["exists"] = false;
@@ -1411,7 +1557,19 @@ namespace SfbTrainerHost
                             var body = ReadBody(req);
                             string kind = Convert.ToString(body.ContainsKey("kind") ? body["kind"] : "add1000");
                             Dictionary<string, object> result;
-                            if (kind == "waterAuto")
+                            if (kind == "oneHit")
+                            {
+                                bool enabled = body.ContainsKey("enabled") && Convert.ToBoolean(body["enabled"]);
+                                SetRanchOneHit(enabled);
+                                result = new Dictionary<string, object> { { "ok", true }, { "enabled", RanchOneHitEnabled } };
+                            }
+                            else if (kind == "fast")
+                            {
+                                bool enabled = body.ContainsKey("enabled") && Convert.ToBoolean(body["enabled"]);
+                                SetRanchFast(enabled);
+                                result = new Dictionary<string, object> { { "ok", true }, { "enabled", RanchFastEnabled } };
+                            }
+                            else if (kind == "waterAuto")
                             {
                                 bool enabled = body.ContainsKey("enabled") && Convert.ToBoolean(body["enabled"]);
                                 SetRanchAutoWater(enabled);

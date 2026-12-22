@@ -132,6 +132,8 @@
     { id: "liveScore10000", cat: "profile", section: "Durante a fase", name: "+10.000 Score (F6)", type: "action", actionKey: "liveScore10000", btnLabel: "+10.000", info: "Adiciona 10.000 pontos ao score da fase. Atalho F6." },
     { id: "liveGrowPlants", cat: "profile", section: "Durante a fase", name: "Crescer Plantas Regadas (F7)", type: "action", actionKey: "liveGrowPlants", btnLabel: "Crescer", info: "Acelera as plantas que já foram regadas na fase de batalha. Aperte F7 com o jogo em foco." },
     { id: "ranchAutoWater", cat: "profile", section: "Durante a fase", name: "Rega Automática (F8)", type: "toggle", info: "Rega plantas automaticamente na fase de batalha. Aperte F8 para ligar ou desligar." },
+    { id: "ranchFast", cat: "profile", section: "Durante a fase", name: "Velocidade Aproximada 2× (F9)", type: "toggle", info: "Acelera a fase aproximadamente 2×. Aperte F9 para voltar à velocidade normal." },
+    { id: "ranchOneHit", cat: "profile", section: "Durante a fase", name: "Inimigos comuns com 1 de vida (F10)", type: "toggle", info: "Experimental: enfraquece inimigos comuns. Chefes podem n?o ser afetados. Ao desligar, a vida j? reduzida n?o volta." },
     { id: "setMoney", cat: "profile", section: "Perfil e Save", name: "Definir Dinheiro (Save)", type: "inputAction", actionKey: "setMoney", defaultVal: 999999, btnLabel: "Definir", info: "Altera o dinheiro no perfil salvo. Funciona melhor com o jogo FECHADO; abra o jogo depois." },
     { id: "addMoney", cat: "profile", section: "Perfil e Save", name: "Adicionar +100.000 Dinheiro", type: "action", actionKey: "addMoney", intVal: 100000, btnLabel: "+100.000", info: "Soma dinheiro no perfil salvo. Feche o jogo antes de aplicar." },
     { id: "unlockAllWeapons", cat: "profile", section: "Perfil e Save", name: "Desbloquear Todas as Armas", type: "action", actionKey: "unlockAllWeapons", btnLabel: "Desbloquear", info: "Marca todas as armas como desbloqueadas no perfil salvo." },
@@ -225,6 +227,8 @@
     if (isSfb()) return postJson("/api/toggle", { key, value });
     if (state.gameId === "ranch" && key === "ranchAutoMoney") return postJson("/api/ranch/live-money", { kind: "auto", enabled: value });
     if (state.gameId === "ranch" && key === "ranchAutoWater") return postJson("/api/ranch/live-money", { kind: "waterAuto", enabled: value });
+    if (state.gameId === "ranch" && key === "ranchFast") return postJson("/api/ranch/live-money", { kind: "fast", enabled: value });
+    if (state.gameId === "ranch" && key === "ranchOneHit") return postJson("/api/ranch/live-money", { kind: "oneHit", enabled: value });
     desiredBag()[key] = value;
     return postJson("/api/web/cmd", { game: state.gameId, kind: "toggle", key, boolVal: value });
   }
@@ -597,6 +601,8 @@
     if (mod.id === "modSound") return state.config.modSound !== false;
     if (state.gameId === "ranch" && mod.id === "ranchAutoMoney") return !!snapshotOf("ranch").ranchAutoMoney;
     if (state.gameId === "ranch" && mod.id === "ranchAutoWater") return !!snapshotOf("ranch").ranchAutoWater;
+    if (state.gameId === "ranch" && mod.id === "ranchFast") return !!snapshotOf("ranch").ranchFast;
+    if (state.gameId === "ranch" && mod.id === "ranchOneHit") return !!snapshotOf("ranch").ranchOneHit;
     if (!isSfb()) {
       const bag = desiredBag();
       const snap = snapshotOf(state.gameId);
@@ -668,7 +674,7 @@
         }
         if (!needGame()) return;
         const next = !getModValue(mod);
-        if (state.gameId === "ranch" && (mod.id === "ranchAutoMoney" || mod.id === "ranchAutoWater")) {
+        if (state.gameId === "ranch" && (mod.id === "ranchAutoMoney" || mod.id === "ranchAutoWater" || mod.id === "ranchFast" || mod.id === "ranchOneHit")) {
           const res = await sendToggle(mod.id, next);
           if (!res || res.ok === false) { showToast((res && res.error) || "Falha ao aplicar."); return; }
           snapshotOf("ranch")[mod.id] = !!res.enabled;
