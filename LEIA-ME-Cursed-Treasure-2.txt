@@ -1,0 +1,14 @@
+CURSED TREASURE 2 NO TREINER MEGA
+
+1. Feche o Cursed Treasure 2.
+2. Abra Abrir Trainer.bat e escolha Cursed Treasure 2 na lista.
+3. Em Perfis V5, aplique Moderado, Forte ou Extremo.
+4. Abra o jogo e inicie uma nova missão.
+
+Moderado: dano 3x e alcance 2x. Forte: 5x e 3x. Extremo: 10x e 4x.
+Os perfis também aplicam os ajustes da V4 para recursos e missões.
+Restaurar usa CT2-Backup-V5; se não estiver completo, usa os arquivos V4.
+Uma cópia dos dois arquivos anteriores é criada em CT2-Mega-Backups a cada alteração.
+Os perfis modificam arquivos e não funcionam como atalhos durante a partida.
+Eles exigem a instalação V5 existente em D:\SteamLibrary\steamapps\common\Cursed Treasure 2.
+O comportamento dentro do jogo não foi testado nesta integração.

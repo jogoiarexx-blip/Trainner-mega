@@ -84,6 +84,8 @@
     { id: "mare", name: "Maré Perdida", short: "Maré Perdida", glyph: "M", blurb: "Sobrevivência no mar", note: "Abre a cópia local. Os mods valem enquanto o trainer estiver aberto." },
     { id: "spec", name: "Operação Spec Hero", short: "Spec Hero", glyph: "O", blurb: "Treino com bots", note: "Mods só no treino com bots. Em partida online o jogo ignora tudo, para não afetar outras pessoas." },
     { id: "ranch", name: "Battle Ranch: Pigs vs Plants", short: "Battle Ranch", glyph: "B", blurb: "Defesa da fazenda", note: "Use dinheiro da fase com o jogo aberto. Para alterar o perfil salvo, feche o jogo antes." },
+    { id: "ct2", name: "Cursed Treasure 2", short: "Cursed Treasure 2", glyph: "C", blurb: "Defesa de torres", note: "Feche o jogo antes de trocar o perfil. Reabra e inicie uma nova missão." },
+    { id: "fnr", name: "Fight'N Rage", short: "Fight'N Rage", glyph: "F", blurb: "Combate de rua", note: "Feche o jogo para alterar vida, força e invencibilidade. Abra pela Steam após aplicar." },
     { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." }
   ];
 
@@ -142,6 +144,18 @@
     { id: "openProfileFolder", cat: "profile", section: "Perfil e Save", name: "Abrir Pasta do Perfil", type: "action", actionKey: "openProfileFolder", btnLabel: "Abrir", info: "Abre a pasta onde o Battle Ranch guarda o perfil/saves." }
   ];
 
+  const FNR_MODS = [
+    { id: "fnrConfig", cat: "profile", section: "Vida e força", name: "Configurar personagem", type: "fnr", info: "Vida de 100 a 9999 e força de 1× a 20×, em passos de 0,5. Feche o jogo antes de aplicar." },
+    { id: "fnrRestore", cat: "profile", section: "Vida e força", name: "Restaurar executável original", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Restaura o backup original reconhecido. Feche o jogo antes." }
+  ];
+
+  const CT2_MODS = [
+    { id: "ct2Moderado", cat: "profile", section: "Perfis V5", name: "Moderado: dano 3× e alcance 2×", type: "action", actionKey: "MODERADO", btnLabel: "Aplicar", info: "Fecha o jogo antes de aplicar. Mantém as melhorias de ouro, mana e caveirinhas da V4." },
+    { id: "ct2Forte", cat: "profile", section: "Perfis V5", name: "Forte: dano 5× e alcance 3×", type: "action", actionKey: "FORTE", btnLabel: "Aplicar", info: "Fecha o jogo antes de aplicar. Inicie uma nova missão depois." },
+    { id: "ct2Extremo", cat: "profile", section: "Perfis V5", name: "Extremo: dano 10× e alcance 4×", type: "action", actionKey: "EXTREMO", btnLabel: "Aplicar", info: "Fecha o jogo antes de aplicar. Inicie uma nova missão depois." },
+    { id: "ct2Restore", cat: "profile", section: "Perfis V5", name: "Restaurar versão anterior à V5", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Restaura o backup da V5; se não existir, aplica os arquivos da V4. Feche o jogo antes." }
+  ];
+
   const state = {
     screen: "home",
     gameId: "sfb",
@@ -180,6 +194,8 @@
     if (state.gameId === "mare") return MARE_MODS;
     if (state.gameId === "spec") return SPEC_MODS;
     if (state.gameId === "ranch") return RANCH_MODS;
+    if (state.gameId === "ct2") return CT2_MODS;
+    if (state.gameId === "fnr") return FNR_MODS;
     if (state.gameId === "sfb") return MODS;
     return [];
   }
@@ -203,7 +219,7 @@
   function canUseMods() {
     if (!activeMods().length) return false;
     if (state.gameId === "spec" && snapshotOf("spec").online) return false;
-    if (state.gameId === "ranch") return true;
+    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr") return true;
     return gameConnected(state.gameId);
   }
 
@@ -240,6 +256,8 @@
   }
 
   async function sendAction(key, intVal) {
+    if (state.gameId === "fnr" && key === "restore") return postJson("/api/fnr/action", { restore: true });
+    if (state.gameId === "ct2") return postJson("/api/ct2/action", { key });
     if (isSfb()) return postJson("/api/action", { key, intVal: intVal || 0 });
     if (state.gameId === "ranch") {
       if (key === "liveAddMoney" || key === "liveAddMore" || key === "liveMaxMoney") return postJson("/api/ranch/live-money", { kind: key === "liveAddMoney" ? "add1000" : key === "liveAddMore" ? "add10000" : "max" });
@@ -269,7 +287,7 @@
     $("heroCover").style.display = cover ? "" : "none";
     if (cover) $("heroCover").src = cover;
     $("miniCover").style.visibility = state.gameId === "sfb" && state.screen === "game" ? "visible" : "hidden";
-    const presetName = state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : state.gameId === "ranch" ? "FAZENDA TURBINADA" : "FAZENDA LIVRE";
+    const presetName = state.gameId === "fnr" ? "VIDA E FORÇA" : state.gameId === "ct2" ? "PERFIS V5" : state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : state.gameId === "ranch" ? "FAZENDA TURBINADA" : "FAZENDA LIVRE";
     $("presetLabel").textContent = state.screen === "home" ? "ESTANTE" : (activeMods().length ? presetName : "ABRIR");
     $("promoTitle").textContent = state.screen === "home" ? "Mega Trainer" : name;
     $("promoText").textContent = state.screen === "home"
@@ -329,6 +347,10 @@
       html = `<button class="preset-btn" data-act="addMoney" data-int="100000"><div><strong>+100.000 dinheiro</strong><span>Soma no perfil salvo (feche o jogo antes)</span></div><span>💰</span></button>
         <button class="preset-btn" data-act="unlockAllWeapons"><div><strong>Desbloquear armas</strong><span>Libera armas no perfil salvo</span></div><span>⚡</span></button>
         <button class="preset-btn" data-act="unlockAllModes"><div><strong>Liberar modos/recursos</strong><span>Modos, loja e recursos no perfil</span></div><span>★</span></button>`;
+    } else if (state.gameId === "fnr") {
+      html = `<button class="preset-btn" data-play="1"><div><strong>Abrir pela Steam</strong><span>Aplique as alterações com o jogo fechado</span></div><span>▶</span></button>`;
+    } else if (state.gameId === "ct2") {
+      html = `<button class="preset-btn" data-play="1"><div><strong>Abrir Cursed Treasure 2</strong><span>Escolha o perfil com o jogo fechado</span></div><span>▶</span></button>`;
     } else if (isSfb()) {
       html = `<button class="preset-btn" data-preset="zen"><div><strong>Fazenda Sem Limites</strong><span>Estamina, O₂, sem pragas e relógio parado</span></div><span>⚡</span></button>
         <button class="preset-btn" data-preset="super"><div><strong>Superferramentas</strong><span>Liga os 11 poderes de uma vez</span></div><span>★</span></button>
@@ -489,7 +511,15 @@
       const snap = snapshotOf(state.gameId);
       const on = gameConnected(state.gameId);
       const meta = featuredById(state.gameId);
-      if (state.gameId === "ranch") {
+      if (state.gameId === "ct2" || state.gameId === "fnr") {
+        connText.textContent = on ? "Jogo aberto · feche para trocar o perfil" : "Jogo fechado · pronto para escolher o perfil";
+        liveChip.textContent = on ? "ABERTO" : "FECHADO";
+        liveChip.classList.toggle("on", on);
+        playTri.textContent = on ? "●" : "▶";
+        playLabel.textContent = on ? "Aberto" : "Jogar";
+        bridgeBadge.textContent = state.gameId === "ct2" ? "Perfis locais V5" : "Trainer local v0.5";
+        $("statusNote").textContent = meta.note;
+      } else if (state.gameId === "ranch") {
         if (on) {
           connPill.classList.add("running");
           connText.textContent = "Jogo aberto · feche para editar o save";
@@ -714,6 +744,26 @@
       plus.onclick = () => updateNum(getModValue(mod) + mod.step);
       wrap.append(minus, readout, plus);
       ctrl.appendChild(wrap);
+    } else if (mod.type === "fnr") {
+      const wrap = document.createElement("div");
+      wrap.className = "input-action";
+      const hp = document.createElement("input");
+      hp.type = "number"; hp.min = "100"; hp.max = "9999"; hp.step = "1"; hp.value = "999"; hp.className = "num-input"; hp.title = "Vida";
+      const power = document.createElement("input");
+      power.type = "number"; power.min = "1"; power.max = "20"; power.step = "0.5"; power.value = "5"; power.className = "num-input"; power.title = "Força";
+      const label = document.createElement("label"); label.textContent = "Invencível ";
+      const god = document.createElement("input"); god.type = "checkbox"; label.appendChild(god);
+      const hpLabel = document.createElement("label"); hpLabel.textContent = "Vida "; hpLabel.appendChild(hp);
+      const powerLabel = document.createElement("label"); powerLabel.textContent = "Força × "; powerLabel.appendChild(power);
+      const btn = document.createElement("button"); btn.className = "act-btn"; btn.textContent = "Aplicar";
+      btn.onclick = async () => {
+        const health = Number(hp.value), strength = Number(power.value);
+        if (!Number.isInteger(health) || health < 100 || health > 9999 || !Number.isFinite(strength) || strength < 1 || strength > 20 || !Number.isInteger(strength * 2)) { showToast("Confira vida e força nos limites indicados."); return; }
+        const res = await postJson("/api/fnr/action", { health, power: strength, god: god.checked });
+        if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
+        else showToast("Configuração aplicada. Abra o jogo pela Steam.");
+      };
+      wrap.append(hpLabel, powerLabel, label, btn); ctrl.appendChild(wrap);
     } else if (mod.type === "action") {
       const btn = document.createElement("button");
       btn.className = "act-btn";

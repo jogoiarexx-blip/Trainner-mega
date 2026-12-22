@@ -1171,6 +1171,151 @@ namespace SfbTrainerHost
             catch { }
         }
 
+        private static readonly string FnrRoot = @"D:\SteamLibrary\steamapps\common\fightnrage";
+        private static readonly object FnrLock = new object();
+        private const string FnrOriginal = "2af451d626765fcd30a3b55ad34585b44e03391705c041096608d5aa6b20fc87";
+        private const string FnrNormal = "f737753f422d9ac4a0191342d91d67217570d35fcdfd7bcfe883b612fb524418";
+        private const string FnrGod = "69e978711b001bc4fb33338b9e141a40b6593e8bc586b6895db6e98740de1982";
+        private static readonly int[] FnrOffsets = { 2856968, 2856985, 2857019 };
+
+        private static string FnrHash(byte[] data)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
+        }
+        private static void FnrFloat(byte[] data, int pos, float value)
+        {
+            Array.Copy(BitConverter.GetBytes(value), 0, data, pos, 4);
+        }
+        private static string FnrProfile(byte[] data)
+        {
+            string hash = FnrHash(data);
+            if (hash == FnrOriginal) return "original";
+            if (data.Length != 2926592) return "unknown";
+            foreach (int pos in FnrOffsets) if (data[pos - 1] != 0x22) return "unknown";
+            float hp = BitConverter.ToSingle(data, FnrOffsets[0]);
+            float hp2 = BitConverter.ToSingle(data, FnrOffsets[1]);
+            float power = BitConverter.ToSingle(data, FnrOffsets[2]);
+            if (float.IsNaN(hp) || float.IsNaN(power) || hp != hp2 || hp < 100 || hp > 9999 || Math.Floor(hp) != hp || power < 1 || power > 20 || Math.Floor(power * 2) != power * 2) return "unknown";
+            byte[] normalized = (byte[])data.Clone();
+            FnrFloat(normalized, FnrOffsets[0], 999); FnrFloat(normalized, FnrOffsets[1], 999); FnrFloat(normalized, FnrOffsets[2], 5);
+            hash = FnrHash(normalized);
+            return hash == FnrNormal ? "normal" : hash == FnrGod ? "god" : "unknown";
+        }
+        private static void ApplyFnr(string root, int health, float power, bool god, bool restore)
+        {
+            lock (FnrLock)
+            {
+                if (Process.GetProcessesByName("FIGHT_N_RAGE").Length != 0) throw new Exception("Feche Fight'N Rage antes de aplicar alterações.");
+                string exe = Path.Combine(root, "FIGHT_N_RAGE.exe");
+                string backup = Path.Combine(root, "FIGHT_N_RAGE_original.bak");
+                if (!File.Exists(exe)) throw new Exception("Jogo não encontrado no caminho configurado.");
+                byte[] current = File.ReadAllBytes(exe);
+                string profile = FnrProfile(current);
+                if (profile == "unknown") throw new Exception("Versão do jogo não reconhecida. Nenhuma alteração foi feita.");
+                if (File.Exists(backup) && FnrHash(File.ReadAllBytes(backup)) != FnrOriginal) throw new Exception("O backup original não é reconhecido. Nenhuma alteração foi feita.");
+                if (!File.Exists(backup))
+                {
+                    if (profile != "original") throw new Exception("Backup original não encontrado. Nenhuma alteração foi feita.");
+                    File.WriteAllBytes(backup, current);
+                    if (FnrHash(File.ReadAllBytes(backup)) != FnrOriginal) throw new Exception("Falha ao verificar o backup original.");
+                }
+                byte[] next;
+                if (restore) next = File.ReadAllBytes(backup);
+                else
+                {
+                    if (health < 100 || health > 9999 || float.IsNaN(power) || power < 1 || power > 20 || Math.Floor(power * 2) != power * 2) throw new Exception("Use vida de 100 a 9999 e força de 1 a 20 em passos de 0,5.");
+                    string template = Path.Combine(root, god ? "FIGHT_N_RAGE_trainer_invincible.exe" : "FIGHT_N_RAGE_trainer_999_5x.exe");
+                    if (!File.Exists(template)) throw new Exception("Arquivo base do trainer não encontrado.");
+                    next = File.ReadAllBytes(template);
+                    if (FnrHash(next) != (god ? FnrGod : FnrNormal)) throw new Exception("Arquivo base do trainer não reconhecido.");
+                    FnrFloat(next, FnrOffsets[0], health); FnrFloat(next, FnrOffsets[1], health); FnrFloat(next, FnrOffsets[2], power);
+                    if (FnrProfile(next) != (god ? "god" : "normal")) throw new Exception("Falha ao validar perfil. Nenhuma alteração foi feita.");
+                }
+                string temp = Path.Combine(root, ".mega-fnr-" + Guid.NewGuid().ToString("N") + ".tmp");
+                string rollback = Path.Combine(root, "FIGHT_N_RAGE_mega_" + Guid.NewGuid().ToString("N") + ".bak");
+                bool replaced = false;
+                try
+                {
+                    File.WriteAllBytes(temp, next);
+                    if (FnrHash(File.ReadAllBytes(temp)) != FnrHash(next)) throw new Exception("Falha ao verificar arquivo temporário.");
+                    File.Replace(temp, exe, rollback, true); replaced = true;
+                    if (FnrHash(File.ReadAllBytes(exe)) != FnrHash(next)) throw new Exception("Falha ao verificar executável alterado.");
+                }
+                catch
+                {
+                    if (replaced && File.Exists(rollback)) File.Copy(rollback, exe, true);
+                    throw;
+                }
+                finally { if (File.Exists(temp)) File.Delete(temp); }
+            }
+        }
+
+        private static readonly string Ct2Root = @"D:\SteamLibrary\steamapps\common\Cursed Treasure 2";
+        private static readonly object Ct2Lock = new object();
+
+        private static void ApplyCt2(string root, string key)
+        {
+            lock (Ct2Lock)
+            {
+                if (Process.GetProcessesByName("Cursed TD2").Length != 0)
+                    throw new Exception("Feche o Cursed Treasure 2 antes de alterar os arquivos.");
+                string actors = Path.Combine(root, "Actors.xml");
+                string mission = Path.Combine(root, "MissionSettings.xml");
+                string v5 = Path.Combine(root, "CT2-V5");
+                string sourceActors, sourceMission;
+                if (key == "restore")
+                {
+                    string previous = Path.Combine(root, "CT2-Backup-V5");
+                    if (File.Exists(Path.Combine(previous, "Actors.xml")) && File.Exists(Path.Combine(previous, "MissionSettings.xml")))
+                    {
+                        sourceActors = Path.Combine(previous, "Actors.xml");
+                        sourceMission = Path.Combine(previous, "MissionSettings.xml");
+                    }
+                    else
+                    {
+                        sourceActors = Path.Combine(v5, "Actors-V4.xml");
+                        sourceMission = Path.Combine(v5, "MissionSettings-V4.xml");
+                    }
+                }
+                else
+                {
+                    if (key != "MODERADO" && key != "FORTE" && key != "EXTREMO")
+                        throw new Exception("Perfil inválido.");
+                    sourceActors = Path.Combine(v5, "Actors-" + key + ".xml");
+                    sourceMission = Path.Combine(v5, "MissionSettings-V4.xml");
+                }
+                if (!File.Exists(Path.Combine(root, "Cursed TD2.exe")) || !File.Exists(actors) || !File.Exists(mission) || !File.Exists(sourceActors) || !File.Exists(sourceMission))
+                    throw new Exception("Arquivos do Cursed Treasure 2 ou da V5 não encontrados.");
+                byte[] oldActors = File.ReadAllBytes(actors), oldMission = File.ReadAllBytes(mission);
+                byte[] newActors = File.ReadAllBytes(sourceActors), newMission = File.ReadAllBytes(sourceMission);
+                string backup = Path.Combine(root, "CT2-Mega-Backups", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(backup);
+                File.WriteAllBytes(Path.Combine(backup, "Actors.xml"), oldActors);
+                File.WriteAllBytes(Path.Combine(backup, "MissionSettings.xml"), oldMission);
+                if (key != "restore")
+                {
+                    string previous = Path.Combine(root, "CT2-Backup-V5");
+                    Directory.CreateDirectory(previous);
+                    if (!File.Exists(Path.Combine(previous, "Actors.xml"))) File.WriteAllBytes(Path.Combine(previous, "Actors.xml"), oldActors);
+                    if (!File.Exists(Path.Combine(previous, "MissionSettings.xml"))) File.WriteAllBytes(Path.Combine(previous, "MissionSettings.xml"), oldMission);
+                }
+                try
+                {
+                    File.WriteAllBytes(actors, newActors);
+                    File.WriteAllBytes(mission, newMission);
+                    if (!System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(actors), newActors) || !System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(mission), newMission))
+                        throw new Exception("A conferência dos arquivos falhou.");
+                }
+                catch (Exception ex)
+                {
+                    try { File.WriteAllBytes(actors, oldActors); File.WriteAllBytes(mission, oldMission); }
+                    catch { throw new Exception("Falha ao aplicar. Restaure os arquivos da cópia: " + backup); }
+                    throw new Exception("Falha ao aplicar; arquivos anteriores restaurados. " + ex.Message);
+                }
+            }
+        }
+
                 private void LaunchById(string id)
         {
             if (string.IsNullOrEmpty(id) || id == "sfb")
@@ -1191,6 +1336,14 @@ namespace SfbTrainerHost
             if (id == "sobrenatural")
             {
                 OpenUrl("http://127.0.0.1:" + HttpPort + "/play/sobrenatural/");
+                return;
+            }
+            if (id == "fnr") { OpenUrl("steam://rungameid/674520"); return; }
+            if (id == "ct2")
+            {
+                string exe = Path.Combine(Ct2Root, "Cursed TD2.exe");
+                if (File.Exists(exe) && Process.GetProcessesByName("Cursed TD2").Length == 0)
+                    Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Ct2Root, UseShellExecute = true });
                 return;
             }
             if (id == "ranch")
@@ -1318,6 +1471,10 @@ namespace SfbTrainerHost
             var ranch = Featured("ranch", "Battle Ranch: Pigs vs Plants", "save", ranchOn, ranchOn);
             ranch["snapshot"] = ReadRanchProfile();
             games.Add(ranch);
+            bool ct2On = Process.GetProcessesByName("Cursed TD2").Length > 0;
+            games.Add(Featured("ct2", "Cursed Treasure 2", "save", ct2On, ct2On));
+            bool fnrOn = Process.GetProcessesByName("FIGHT_N_RAGE").Length > 0;
+            games.Add(Featured("fnr", "Fight'N Rage", "save", fnrOn, fnrOn));
             games.Add(Featured("sobrenatural", "Sobrenatural: Estradas das Trevas", "web", false, false));
             foreach (var steam in _steamGames)
                 games.Add(steam);
@@ -1526,6 +1683,34 @@ namespace SfbTrainerHost
                         var snap = ReadRanchProfile();
                         snap["ok"] = true;
                         WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(snap)));
+                        return;
+                    }
+
+                    if (req.Method == "POST" && req.Path == "/api/fnr/action")
+                    {
+                        try
+                        {
+                            var body = ReadBody(req);
+                            bool restore = body.ContainsKey("restore") && Convert.ToBoolean(body["restore"]);
+                            int health = restore ? 999 : Convert.ToInt32(body["health"]);
+                            float power = restore ? 5 : Convert.ToSingle(body["power"], System.Globalization.CultureInfo.InvariantCulture);
+                            bool god = !restore && body.ContainsKey("god") && Convert.ToBoolean(body["god"]);
+                            ApplyFnr(FnrRoot, health, power, god, restore);
+                            WriteJsonOk(stream, true, "");
+                        }
+                        catch (Exception ex) { WriteJsonOk(stream, false, ex.Message); }
+                        return;
+                    }
+
+                    if (req.Method == "POST" && req.Path == "/api/ct2/action")
+                    {
+                        try
+                        {
+                            var body = ReadBody(req);
+                            ApplyCt2(Ct2Root, Convert.ToString(body.ContainsKey("key") ? body["key"] : ""));
+                            WriteJsonOk(stream, true, "Perfil aplicado. Abra o jogo e inicie uma nova missão.");
+                        }
+                        catch (Exception ex) { WriteJsonOk(stream, false, ex.Message); }
                         return;
                     }
 

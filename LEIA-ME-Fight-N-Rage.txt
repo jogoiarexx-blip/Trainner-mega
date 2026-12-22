@@ -1,0 +1,14 @@
+FIGHT'N RAGE NO TREINER MEGA
+
+1. Feche Fight'N Rage.
+2. Abra Abrir Trainer.bat e selecione Fight'N Rage.
+3. Informe vida de 100 a 9999 e força de 1 a 20 em passos de 0,5.
+4. Marque Invencível se quiser, clique Aplicar e abra o jogo pela Steam.
+5. Para desfazer, feche o jogo e clique Restaurar executável original.
+
+Os ajustes alteram o executável, não são comandos durante uma fase.
+O trainer só aceita o executável, backup e modelos da versão v0.5 reconhecida.
+O backup original é mantido; uma cópia da versão anterior fica na pasta do jogo.
+Exige a instalação existente em D:\SteamLibrary\steamapps\common\fightnrage.
+O efeito dentro do jogo ainda não foi confirmado nesta integração. A invencibilidade
+pode não cobrir quedas, armadilhas, scripts ou todos os tipos de dano.
