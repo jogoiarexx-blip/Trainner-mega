@@ -85,6 +85,7 @@
     { id: "spec", name: "Operação Spec Hero", short: "Spec Hero", glyph: "O", blurb: "Treino com bots", note: "Mods só no treino com bots. Em partida online o jogo ignora tudo, para não afetar outras pessoas." },
     { id: "ranch", name: "Battle Ranch: Pigs vs Plants", short: "Battle Ranch", glyph: "B", blurb: "Defesa da fazenda", note: "Use dinheiro da fase com o jogo aberto. Para alterar o perfil salvo, feche o jogo antes." },
     { id: "ct2", name: "Cursed Treasure 2", short: "Cursed Treasure 2", glyph: "C", blurb: "Defesa de torres", note: "Feche o jogo antes de trocar o perfil. Reabra e inicie uma nova missão." },
+    { id: "blade", name: "Blade Assault", short: "Blade Assault", glyph: "B", blurb: "Vida, dano e gemas", note: "Instale os controles com o jogo fechado. Depois abra o jogo e entre em uma fase." },
     { id: "fnr", name: "Fight'N Rage", short: "Fight'N Rage", glyph: "F", blurb: "Combate de rua", note: "Feche o jogo para alterar vida, força e invencibilidade. Abra pela Steam após aplicar." },
     { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." },
     { id: "wand", name: "Trainers do Wand", short: "Wand", glyph: "W", blurb: "14 trainers do Wand/WeMod", note: "Os 14 trainers baixados no Wand/WeMod, copiados para dentro deste pacote. Instale de volta no Wand e abra o app para usá-los." }
@@ -145,9 +146,18 @@
     { id: "openProfileFolder", cat: "profile", section: "Perfil e Save", name: "Abrir Pasta do Perfil", type: "action", actionKey: "openProfileFolder", btnLabel: "Abrir", info: "Abre a pasta onde o Battle Ranch guarda o perfil/saves." }
   ];
 
+  const BLADE_MODS = [
+    { id: "bladeInstall", cat: "profile", section: "Preparação", name: "Instalar controles", type: "action", actionKey: "install", btnLabel: "Instalar", info: "Feche o jogo antes de instalar. Uma cópia do arquivo original é preservada." },
+    { id: "bladeHealth", cat: "profile", section: "Durante a fase", name: "Vida infinita (F1)", type: "action", actionKey: "health", btnLabel: "Ligar / desligar", info: "Alterna a proteção contra dano normal de combate." },
+    { id: "bladeDamage", cat: "profile", section: "Durante a fase", name: "Dano alto (F2)", type: "action", actionKey: "damage", btnLabel: "Ligar / desligar", info: "Multiplica por 10 o dano de golpes atribuídos ao personagem." },
+    { id: "bladeMoney", cat: "profile", section: "Durante a fase", name: "+1.000 gemas (F3)", type: "action", actionKey: "money", btnLabel: "+1.000", info: "Adiciona gemas à moeda da fase." },
+    { id: "bladeRestore", cat: "profile", section: "Preparação", name: "Restaurar jogo", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Feche o jogo para restaurar o arquivo anterior." }
+  ];
+
   const FNR_MODS = [
     { id: "fnrConfig", cat: "profile", section: "Vida e força", name: "Configurar personagem", type: "fnr", info: "Vida de 100 a 9999 e força de 1× a 20×, em passos de 0,5. Feche o jogo antes de aplicar." },
-    { id: "fnrRestore", cat: "profile", section: "Vida e força", name: "Restaurar executável original", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Restaura o backup original reconhecido. Feche o jogo antes." }
+    { id: "fnrRestore", cat: "profile", section: "Vida e força", name: "Restaurar executável original", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Restaura o backup original reconhecido. Feche o jogo antes." },
+    { id: "fnrAchievements", cat: "profile", section: "Conquistas", name: "Todas as Conquistas (F12)", type: "action", actionKey: "fnrAchievements", btnLabel: "Liberar", info: "Libera as 20 conquistas do Fight'N Rage na Steam, inclusive com o jogo aberto (F12 em foco)." }
   ];
 
   const CT2_MODS = [
@@ -204,6 +214,7 @@
     if (state.gameId === "ranch") return RANCH_MODS;
     if (state.gameId === "ct2") return CT2_MODS;
     if (state.gameId === "fnr") return FNR_MODS;
+    if (state.gameId === "blade") return BLADE_MODS;
     if (state.gameId === "wand") return WAND_MODS;
     if (state.gameId === "sfb") return MODS;
     return [];
@@ -228,7 +239,7 @@
   function canUseMods() {
     if (!activeMods().length) return false;
     if (state.gameId === "spec" && snapshotOf("spec").online) return false;
-    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr" || state.gameId === "wand") return true;
+    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr" || state.gameId === "wand" || state.gameId === "blade") return true;
     return gameConnected(state.gameId);
   }
 
@@ -265,7 +276,9 @@
   }
 
   async function sendAction(key, intVal) {
+    if (state.gameId === "blade") return postJson("/api/blade/action", { key });
     if (state.gameId === "fnr" && key === "restore") return postJson("/api/fnr/action", { restore: true });
+    if (state.gameId === "fnr" && key === "fnrAchievements") return postJson("/api/fnr/action", { achievements: true });
     if (state.gameId === "wand") return postJson("/api/wand/action", { action: key });
     if (state.gameId === "ct2") return postJson("/api/ct2/action", { key });
     if (isSfb()) return postJson("/api/action", { key, intVal: intVal || 0 });
@@ -361,7 +374,8 @@
       html = `<button class="preset-btn" data-wand="installAndOpen"><div><strong>Copiar trainers e abrir o Wand</strong><span>Restaura os 14 trainers e abre o app</span></div><span>⚡</span></button>
         <button class="preset-btn" data-wand="open"><div><strong>Só abrir o Wand</strong><span>Usa os trainers já instalados</span></div><span>▶</span></button>`;
     } else if (state.gameId === "fnr") {
-      html = `<button class="preset-btn" data-play="1"><div><strong>Abrir pela Steam</strong><span>Aplique as alterações com o jogo fechado</span></div><span>▶</span></button>`;
+      html = `<button class="preset-btn" data-act="fnrAchievements"><div><strong>Liberar as 20 conquistas</strong><span>Fight'N Rage na Steam (ou F12 no jogo)</span></div><span>★</span></button>
+        <button class="preset-btn" data-play="1"><div><strong>Abrir pela Steam</strong><span>Aplique as alterações com o jogo fechado</span></div><span>▶</span></button>`;
     } else if (state.gameId === "ct2") {
       html = `<button class="preset-btn" data-play="1"><div><strong>Abrir Cursed Treasure 2</strong><span>Escolha o perfil com o jogo fechado</span></div><span>▶</span></button>`;
     } else if (isSfb()) {
@@ -843,6 +857,8 @@
         const res = await sendAction(mod.actionKey, mod.intVal || 0);
         if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
         else if (res && res.snapshot && res.snapshot.steamOnly) showToast("As 16 conquistas foram liberadas na Steam! Feche e abra o jogo para ver os troféus no save.");
+        else if (state.gameId === "fnr" && res && res.unlocked) showToast(`As ${res.unlocked} conquistas do Fight'N Rage foram liberadas na Steam!`);
+        else if (state.gameId === "blade") showToast(res.message === "true" ? "Ligado" : res.message === "false" ? "Desligado" : res.message === "1000" ? "+1.000 gemas" : res.message);
         else if (state.gameId === "wand") showToast(res && res.launched ? "Wand aberto!" : "Trainers copiados para o Wand!");
         else showToast(`${mod.name} executado!`);
       };

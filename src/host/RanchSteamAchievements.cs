@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 internal static class RanchSteamAchievements
 {
-    static readonly string[] Names = new string[]
+    static readonly string[] RanchNames = new string[]
     {
         "TROPHY_SPRING_UNLOCKED",
         "TROPHY_SUMMER_UNLOCKED",
@@ -22,6 +22,30 @@ internal static class RanchSteamAchievements
         "TROPHY_CATAPULT_UNLOCKED",
         "TROPHY_BOARMANIA_UNLOCKED",
         "TROPHY_UNLIMITED_UNLOCKED"
+    };
+
+    static readonly string[] FnrNames = new string[]
+    {
+        "DIRECT_CLEAR_EASY",
+        "DIRECT_CLEAR_NORMAL",
+        "DIRECT_CLEAR_HARD",
+        "DIRECT_CLEAR_HARDEST",
+        "GAL_BLACK_BELT",
+        "MINOTAUR_BLACK_BELT",
+        "MASTER_BLACK_BELT",
+        "ALL_COSTUMES_GAL",
+        "ALL_COSTUMES_MINOTAUR",
+        "ALL_COSTUMES_MASTER",
+        "ALL_COMPLEMENTS_SOLD",
+        "ALL_CHARACTERS_SOLD",
+        "ANY_CLEAR_EXTRA_SPEED",
+        "ANY_1CC",
+        "SCORE_RANK_S_ALL",
+        "VIEW_QUARTER_ENDINGS",
+        "VIEW_HALF_ENDINGS",
+        "VIEW_ALL_ENDINGS",
+        "TIME_ATTACK_RANK_S_ALL_FIX_2",
+        "SURVIVAL_RANK_S_ALL"
     };
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -45,16 +69,21 @@ internal static class RanchSteamAchievements
     [DllImport("steam_api.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "SteamAPI_ISteamUserStats_StoreStats")]
     static extern bool StoreStats(IntPtr stats);
 
-    static void Main()
+    static void Main(string[] args)
     {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "ranch";
+        string[] names = mode == "fnr" ? FnrNames : RanchNames;
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string dir = Path.Combine(baseDir, "achievements", mode);
+        if (!File.Exists(Path.Combine(dir, "steam_api.dll")) || !File.Exists(Path.Combine(dir, "steam_appid.txt")))
+            dir = baseDir;
         Environment.CurrentDirectory = dir;
         SetDllDirectory(dir);
         try
         {
             if (!SteamAPI_Init())
             {
-                Console.Error.WriteLine("A Steam nao aceitou o Battle Ranch. Deixe a Steam aberta.");
+                Console.Error.WriteLine("A Steam nao aceitou o jogo. Deixe a Steam aberta.");
                 Environment.Exit(2);
             }
             IntPtr client = CreateInterface("SteamClient017");
@@ -64,7 +93,7 @@ internal static class RanchSteamAchievements
             if (!RequestCurrentStats(stats))
                 throw new Exception("A Steam nao confirmou as conquistas desta conta.");
             int ok = 0;
-            foreach (string name in Names)
+            foreach (string name in names)
                 if (SetAchievement(stats, name)) ok++;
             if (!StoreStats(stats))
                 throw new Exception("A Steam nao gravou as conquistas.");

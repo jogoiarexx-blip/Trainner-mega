@@ -1,0 +1,14 @@
+BLADE ASSAULT - TREINER MEGA
+
+Controles para a versão do jogo instalada neste computador.
+Instale uma vez pelo botão "Instalar controles", com o jogo fechado.
+O instalador confirma a versão e guarda uma cópia do arquivo original.
+Depois abra o jogo, entre em uma fase e mantenha o Treiner Mega aberto.
+
+F1: liga/desliga a proteção contra dano de combate.
+F2: liga/desliga o aumento de dano de golpes atribuídos ao personagem.
+F3: adiciona 1.000 gemas da fase por toque.
+
+F1 e F2 ficam desligados ao abrir o jogo. Pode-se restaurar o jogo no botão
+"Restaurar jogo" com o Blade Assault fechado. Outros tipos de dano e ataques
+indiretos podem usar caminhos diferentes e não foram todos confirmados.

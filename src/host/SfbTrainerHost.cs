@@ -350,7 +350,7 @@ namespace SfbTrainerHost
                 map = new Dictionary<string, string>(_config.hotkeys);
             }
             // Share keys with existing shortcuts, choosing the game in focus.
-            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11" })
+            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" })
             {
                 string previous = null;
                 foreach (var item in map) if (string.Equals(item.Value, key, StringComparison.OrdinalIgnoreCase)) { previous = item.Key; break; }
@@ -369,6 +369,12 @@ namespace SfbTrainerHost
                 {
                     uint pid;
                     RanchGetWindowThreadProcessId(RanchGetForegroundWindow(), out pid);
+                    Process[] blades = Process.GetProcessesByName("BladeAssault");
+                    if (blades.Length == 1 && blades[0].Id == (int)pid && (parts[1] == "F1" || parts[1] == "F2" || parts[1] == "F3"))
+                    {
+                        string result = BladeTrainer.Command(parts[1] == "F1" ? "health" : parts[1] == "F2" ? "damage" : "money");
+                        PlayChimeForMod(result != "false"); return;
+                    }
                     Process[] games = Process.GetProcessesByName("Battle Ranch");
                     if (games.Length == 1 && games[0].Id == (int)pid)
                     {
@@ -384,6 +390,12 @@ namespace SfbTrainerHost
                         if (parts[1] == "F10") SetRanchOneHit(!RanchOneHitEnabled);
                         if (parts[1] == "F11") GrantRanchSteamAchievements();
                         PlayChimeForMod(parts[1] == "F4" ? RanchAutoMoneyEnabled : parts[1] == "F8" ? RanchAutoWaterEnabled : parts[1] == "F9" ? RanchFastEnabled : parts[1] == "F10" ? RanchOneHitEnabled : true);
+                        return;
+                    }
+                    if (parts[1] == "F12" && Process.GetProcessesByName("FIGHT_N_RAGE").Length == 1 && Process.GetProcessesByName("FIGHT_N_RAGE")[0].Id == (int)pid)
+                    {
+                        GrantFnrSteamAchievements();
+                        PlayChimeForMod(true);
                         return;
                     }
                 }
@@ -1151,13 +1163,16 @@ namespace SfbTrainerHost
             return ReadRanchProfile();
         }
 
-        private static void GrantRanchSteamAchievements()
+        private static int GrantSteamAchievements(string mode)
         {
             string dir = AppDomain.CurrentDomain.BaseDirectory;
             string helper = Path.Combine(dir, "RanchSteamAchievements.exe");
-            if (!File.Exists(helper) || !File.Exists(Path.Combine(dir, "steam_api.dll")) || !File.Exists(Path.Combine(dir, "steam_appid.txt")))
+            string modeDir = Path.Combine(dir, "achievements", mode);
+            bool okFiles = File.Exists(Path.Combine(modeDir, "steam_api.dll")) && File.Exists(Path.Combine(modeDir, "steam_appid.txt"));
+            bool flatFiles = File.Exists(Path.Combine(dir, "steam_api.dll")) && File.Exists(Path.Combine(dir, "steam_appid.txt"));
+            if (!File.Exists(helper) || (!okFiles && !flatFiles))
                 throw new Exception("Faltam arquivos de conquistas no trainer. Extraia o pacote completo e abra de novo.");
-            var start = new ProcessStartInfo(helper)
+            var start = new ProcessStartInfo(helper, mode)
             {
                 WorkingDirectory = dir,
                 UseShellExecute = false,
@@ -1180,7 +1195,21 @@ namespace SfbTrainerHost
                     if (message.Length == 0) message = "A Steam não liberou as conquistas. Deixe a Steam aberta.";
                     throw new Exception(message);
                 }
+                int pos = output.IndexOf("ok ", StringComparison.Ordinal);
+                int count = 0;
+                int.TryParse(output.Substring(pos + 3).Trim().Split(' ')[0], out count);
+                return count;
             }
+        }
+
+        private static void GrantRanchSteamAchievements()
+        {
+            GrantSteamAchievements("ranch");
+        }
+
+        private static int GrantFnrSteamAchievements()
+        {
+            return GrantSteamAchievements("fnr");
         }
 
         private static string[] Repeat(string value, int count)
@@ -1526,6 +1555,7 @@ namespace SfbTrainerHost
                 OpenUrl("http://127.0.0.1:" + HttpPort + "/play/sobrenatural/");
                 return;
             }
+            if (id == "blade") { OpenUrl("steam://rungameid/1367300"); return; }
             if (id == "fnr") { OpenUrl("steam://rungameid/674520"); return; }
             if (id == "ct2")
             {
@@ -1663,6 +1693,8 @@ namespace SfbTrainerHost
             games.Add(Featured("ct2", "Cursed Treasure 2", "save", ct2On, ct2On));
             bool fnrOn = Process.GetProcessesByName("FIGHT_N_RAGE").Length > 0;
             games.Add(Featured("fnr", "Fight'N Rage", "save", fnrOn, fnrOn));
+            bool bladeOn = Process.GetProcessesByName("BladeAssault").Length > 0;
+            games.Add(Featured("blade", "Blade Assault", "save", bladeOn, bladeOn));
             games.Add(Featured("sobrenatural", "Sobrenatural: Estradas das Trevas", "web", false, false));
             var wand = Featured("wand", "Trainers do Wand", "save", false, true);
             wand["snapshot"] = WandSnapshot();
@@ -1905,11 +1937,28 @@ namespace SfbTrainerHost
                         return;
                     }
 
+                    if (req.Method == "POST" && req.Path == "/api/blade/action")
+                    {
+                        try {
+                            var body = ReadBody(req); string key = Convert.ToString(body.ContainsKey("key") ? body["key"] : "");
+                            string message = key == "install" ? BladeTrainer.Install() : key == "restore" ? BladeTrainer.Restore() : BladeTrainer.Command(key);
+                            WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(new Dictionary<string, object> { { "ok", true }, { "message", message } })));
+                        } catch (Exception ex) { WriteJsonOk(stream, false, ex.Message); }
+                        return;
+                    }
+
                     if (req.Method == "POST" && req.Path == "/api/fnr/action")
                     {
                         try
                         {
                             var body = ReadBody(req);
+                            bool achievements = body.ContainsKey("achievements") && Convert.ToBoolean(body["achievements"]);
+                            if (achievements)
+                            {
+                                int unlocked = GrantFnrSteamAchievements();
+                                WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(new Dictionary<string, object> { { "ok", true }, { "unlocked", unlocked } })));
+                                return;
+                            }
                             bool restore = body.ContainsKey("restore") && Convert.ToBoolean(body["restore"]);
                             int health = restore ? 999 : Convert.ToInt32(body["health"]);
                             float power = restore ? 5 : Convert.ToSingle(body["power"], System.Globalization.CultureInfo.InvariantCulture);
