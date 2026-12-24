@@ -27,7 +27,7 @@ if (Test-Path $icoPath) { $icoArg = @("/win32icon:$icoPath") }
   /r:System.Drawing.dll `
   /r:System.Windows.Forms.dll `
   /r:System.Web.Extensions.dll `
-  /out:"$root\dist\SfbTrainerHost.exe" "$root\src\host\SfbTrainerHost.cs" "$root\src\host\BladeTrainer.cs"
+  /out:"$root\dist\SfbTrainerHost.exe" "$root\src\host\SfbTrainerHost.cs" "$root\src\host\BladeTrainer.cs" "$root\src\host\ApocalypseTrainer.cs"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o trainer (código $LASTEXITCODE). Feche o trainer antes de compilar." }
 
 $csc32 = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
@@ -52,3 +52,10 @@ $bladeDir = "$root\dist\blade"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar os controles do Blade Assault." }
 & $csc /nologo /target:exe /r:"$bladeDir\Mono.Cecil.dll" /r:System.Core.dll /out:"$bladeDir\BladePatcher.exe" "$root\src\blade\BladePatcher.cs"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o instalador do Blade Assault." }
+
+$apocManaged = "D:\SteamLibrary\steamapps\common\Apocalypse\Apocalypse_Data\Managed"
+$apocDir = "$root\dist\apocalypse"
+& $csc32 /nologo /noconfig /nostdlib+ /target:library /r:"$apocManaged\mscorlib.dll" /r:"$apocManaged\System.dll" /r:"$apocManaged\UnityEngine.dll" /r:"$apocManaged\Assembly-CSharp.dll" /out:"$apocDir\ApocalypseRuntime.dll" "$root\src\apocalypse\ApocalypseRuntime.cs"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar os controles do Apocalypse." }
+& $csc32 /nologo /target:exe /r:"$apocDir\Mono.Cecil.dll" /r:System.Core.dll /out:"$apocDir\ApocalypsePatcher.exe" "$root\src\apocalypse\ApocalypsePatcher.cs"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o instalador do Apocalypse." }

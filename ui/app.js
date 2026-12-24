@@ -85,6 +85,7 @@
     { id: "spec", name: "Operação Spec Hero", short: "Spec Hero", glyph: "O", blurb: "Treino com bots", note: "Mods só no treino com bots. Em partida online o jogo ignora tudo, para não afetar outras pessoas." },
     { id: "ranch", name: "Battle Ranch: Pigs vs Plants", short: "Battle Ranch", glyph: "B", blurb: "Defesa da fazenda", note: "Use dinheiro da fase com o jogo aberto. Para alterar o perfil salvo, feche o jogo antes." },
     { id: "ct2", name: "Cursed Treasure 2", short: "Cursed Treasure 2", glyph: "C", blurb: "Defesa de torres", note: "Feche o jogo antes de trocar o perfil. Reabra e inicie uma nova missão." },
+    { id: "apocalypse", name: "Apocalypse: Party's Over", short: "Apocalypse", glyph: "A", blurb: "Vida, dano e dinheiro", note: "Instale os controles com o jogo fechado e depois entre em uma partida." },
     { id: "blade", name: "Blade Assault", short: "Blade Assault", glyph: "B", blurb: "Vida, dano e gemas", note: "Instale os controles com o jogo fechado. Depois abra o jogo e entre em uma fase." },
     { id: "fnr", name: "Fight'N Rage", short: "Fight'N Rage", glyph: "F", blurb: "Combate de rua", note: "Feche o jogo para alterar vida, força e invencibilidade. Abra pela Steam após aplicar." },
     { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." },
@@ -146,6 +147,15 @@
     { id: "openProfileFolder", cat: "profile", section: "Perfil e Save", name: "Abrir Pasta do Perfil", type: "action", actionKey: "openProfileFolder", btnLabel: "Abrir", info: "Abre a pasta onde o Battle Ranch guarda o perfil/saves." }
   ];
 
+  const APOCALYPSE_MODS = [
+    { id: "apoInstall", cat: "profile", section: "Preparação", name: "Instalar controles", type: "action", actionKey: "install", btnLabel: "Instalar", info: "Feche o jogo primeiro; o arquivo original é preservado." },
+    { id: "apoHealth", cat: "profile", section: "Na partida", name: "Vida infinita (F1)", type: "action", actionKey: "health", btnLabel: "Ligar / desligar", info: "Protege o personagem local contra redução de vida." },
+    { id: "apoDamage", cat: "profile", section: "Na partida", name: "Dano alto (F2)", type: "action", actionKey: "damage", btnLabel: "Ligar / desligar", info: "Aumenta o dano adicional do personagem local." },
+    { id: "apoMoney", cat: "profile", section: "Na partida", name: "+1.000 dinheiro (F3)", type: "action", actionKey: "money", btnLabel: "+1.000", info: "Adiciona dinheiro ao personagem local." },
+    { id: "apoSpecial", cat: "profile", section: "Na partida", name: "Especial sempre cheio (F4)", type: "action", actionKey: "special", btnLabel: "Ligar / desligar", info: "Mantém cheia a barra especial do personagem local." },
+    { id: "apoLevel", cat: "profile", section: "Na partida", name: "Nível máximo (F5)", type: "action", actionKey: "level", btnLabel: "Subir nível", info: "Concede experiência ao personagem local até o nível máximo e aplica os efeitos de nível." },
+    { id: "apoRestore", cat: "profile", section: "Preparação", name: "Restaurar jogo", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Feche o jogo antes de restaurar." }
+  ];
   const BLADE_MODS = [
     { id: "bladeInstall", cat: "profile", section: "Preparação", name: "Instalar controles", type: "action", actionKey: "install", btnLabel: "Instalar", info: "Feche o jogo antes de instalar. Uma cópia do arquivo original é preservada." },
     { id: "bladeHealth", cat: "profile", section: "Durante a fase", name: "Vida infinita (F1)", type: "action", actionKey: "health", btnLabel: "Ligar / desligar", info: "Alterna a proteção contra dano normal de combate." },
@@ -215,6 +225,7 @@
     if (state.gameId === "ct2") return CT2_MODS;
     if (state.gameId === "fnr") return FNR_MODS;
     if (state.gameId === "blade") return BLADE_MODS;
+    if (state.gameId === "apocalypse") return APOCALYPSE_MODS;
     if (state.gameId === "wand") return WAND_MODS;
     if (state.gameId === "sfb") return MODS;
     return [];
@@ -239,7 +250,7 @@
   function canUseMods() {
     if (!activeMods().length) return false;
     if (state.gameId === "spec" && snapshotOf("spec").online) return false;
-    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr" || state.gameId === "wand" || state.gameId === "blade") return true;
+    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr" || state.gameId === "wand" || state.gameId === "blade" || state.gameId === "apocalypse") return true;
     return gameConnected(state.gameId);
   }
 
@@ -276,6 +287,7 @@
   }
 
   async function sendAction(key, intVal) {
+    if (state.gameId === "apocalypse") return postJson("/api/apocalypse/action", { key });
     if (state.gameId === "blade") return postJson("/api/blade/action", { key });
     if (state.gameId === "fnr" && key === "restore") return postJson("/api/fnr/action", { restore: true });
     if (state.gameId === "fnr" && key === "fnrAchievements") return postJson("/api/fnr/action", { achievements: true });
@@ -858,6 +870,7 @@
         if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
         else if (res && res.snapshot && res.snapshot.steamOnly) showToast("As 16 conquistas foram liberadas na Steam! Feche e abra o jogo para ver os troféus no save.");
         else if (state.gameId === "fnr" && res && res.unlocked) showToast(`As ${res.unlocked} conquistas do Fight'N Rage foram liberadas na Steam!`);
+        else if (state.gameId === "apocalypse") showToast(res.message === "true" ? "Ligado" : res.message === "false" ? "Desligado" : res.message);
         else if (state.gameId === "blade") showToast(res.message === "true" ? "Ligado" : res.message === "false" ? "Desligado" : res.message === "1000" ? "+1.000 gemas" : res.message);
         else if (state.gameId === "wand") showToast(res && res.launched ? "Wand aberto!" : "Trainers copiados para o Wand!");
         else showToast(`${mod.name} executado!`);

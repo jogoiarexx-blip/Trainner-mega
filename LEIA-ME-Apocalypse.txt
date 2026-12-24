@@ -1,0 +1,19 @@
+APOCALYPSE: PARTY'S OVER - TREINER MEGA
+
+Para a versão do jogo instalada neste computador. Os controles já foram
+instalados e testados nesta instalação. Em outra instalação compatível,
+feche o jogo e use "Instalar controles" na tela do Apocalypse.
+
+Com o Treiner Mega aberto e o jogo em foco:
+F1: liga/desliga a proteção de vida do personagem local.
+F2: liga/desliga o aumento de dano adicional do personagem local.
+F3: adiciona 1.000 ao dinheiro do personagem local.
+F4: liga/desliga o especial sempre cheio.
+F5: sobe o personagem local até o nível máximo.
+
+Para restaurar o arquivo original, feche o jogo e use "Restaurar jogo".
+Os recursos foram testados na partida atual. Outros modos e ataques podem
+usar caminhos diferentes e não foram todos testados.
+Os novos controles de especial e nível são experimentais: durante os testes,
+o jogo fechou inesperadamente, e a causa não foi identificada. O efeito dos
+comandos foi confirmado na partida; os atalhos F4 e F5 não foram confirmados.

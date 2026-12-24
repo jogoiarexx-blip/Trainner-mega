@@ -369,6 +369,12 @@ namespace SfbTrainerHost
                 {
                     uint pid;
                     RanchGetWindowThreadProcessId(RanchGetForegroundWindow(), out pid);
+                    Process[] apocalypse = Process.GetProcessesByName("Apocalypse");
+                    if (apocalypse.Length == 1 && apocalypse[0].Id == (int)pid && (parts[1] == "F1" || parts[1] == "F2" || parts[1] == "F3" || parts[1] == "F4" || parts[1] == "F5"))
+                    {
+                        string result = ApocalypseTrainer.Command(parts[1] == "F1" ? "health" : parts[1] == "F2" ? "damage" : parts[1] == "F3" ? "money" : parts[1] == "F4" ? "special" : "level");
+                        PlayChimeForMod(result != "false"); return;
+                    }
                     Process[] blades = Process.GetProcessesByName("BladeAssault");
                     if (blades.Length == 1 && blades[0].Id == (int)pid && (parts[1] == "F1" || parts[1] == "F2" || parts[1] == "F3"))
                     {
@@ -1693,6 +1699,8 @@ namespace SfbTrainerHost
             games.Add(Featured("ct2", "Cursed Treasure 2", "save", ct2On, ct2On));
             bool fnrOn = Process.GetProcessesByName("FIGHT_N_RAGE").Length > 0;
             games.Add(Featured("fnr", "Fight'N Rage", "save", fnrOn, fnrOn));
+            bool apocOn = Process.GetProcessesByName("Apocalypse").Length > 0;
+            games.Add(Featured("apocalypse", "Apocalypse: Party's Over", "save", apocOn, apocOn));
             bool bladeOn = Process.GetProcessesByName("BladeAssault").Length > 0;
             games.Add(Featured("blade", "Blade Assault", "save", bladeOn, bladeOn));
             games.Add(Featured("sobrenatural", "Sobrenatural: Estradas das Trevas", "web", false, false));
@@ -1937,6 +1945,13 @@ namespace SfbTrainerHost
                         return;
                     }
 
+                    if (req.Method == "POST" && req.Path == "/api/apocalypse/action")
+                    {
+                        try { var body=ReadBody(req); string key=Convert.ToString(body.ContainsKey("key")?body["key"]:"");
+                            string message=key=="install"?ApocalypseTrainer.Install():key=="restore"?ApocalypseTrainer.Restore():ApocalypseTrainer.Command(key);
+                            WriteHttpResponse(stream,200,"application/json; charset=utf-8",Encoding.UTF8.GetBytes(_json.Serialize(new Dictionary<string,object>{{"ok",true},{"message",message}})));
+                        } catch(Exception ex){WriteJsonOk(stream,false,ex.Message);} return;
+                    }
                     if (req.Method == "POST" && req.Path == "/api/blade/action")
                     {
                         try {
