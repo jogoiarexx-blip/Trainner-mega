@@ -1,0 +1,10 @@
+Treiner Mega - todas as conquistas do Battle Ranch
+
+F11: com o Battle Ranch em foco, libera as 16 conquistas na Steam.
+Botao "Todas as Conquistas (F11)" no trainer: libera as 16 conquistas na Steam e tambem marca os 16 trofeus no arquivo de perfil, quando o jogo esta fechado. Com o jogo aberto, libera as conquistas na Steam sem tocar no perfil salvo.
+
+A Steam precisa estar aberta. As conquistas ficam liberadas na conta mesmo que o jogo seja reinstalado ou reiniciado. Para ver os trofeus marcados no menu do jogo, feche e abra o Battle Ranch depois de usar o botao com o jogo fechado.
+
+Antes de cada alteracao no perfil salvo, o trainer guarda uma copia na pasta MegaTrainer-backups dentro da pasta do perfil do Battle Ranch.
+
+Extraia todos os arquivos do ZIP e execute Abrir Trainer.bat. Feche versoes anteriores do trainer antes de abrir esta.

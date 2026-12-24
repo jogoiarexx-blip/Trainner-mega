@@ -1,0 +1,17 @@
+Trainers do Wand incluídos no Treiner Mega
+
+Pasta: trainers-wand\ (14 arquivos Trainer_*.dll)
+Origem: cache de trainers baixados pelo Wand/WeMod neste PC
+  - %APPDATA%\wemod\App\trainers
+  - %APPDATA%\Wand\App\trainers
+A pasta C:\Program Files\Epic Games\Wand continha apenas o WandLaunch.exe (instalador/atalho); os trainers reais estavam no cache acima.
+
+Como usar no Treiner Mega:
+1. Abra Abrir Trainer.bat e escolha "Wand" na estante.
+2. Clique em "Copiar todos os trainers para o Wand" (ou "Copiar e abrir o Wand").
+   Os arquivos são copiados para os caches do Wand/WeMod sem sobrescrever os que já existem.
+3. Use "Abrir o Wand" para abrir o aplicativo e ativar os mods do jogo desejado.
+
+Você também pode copiar apenas um trainer pelo botão "Copiar" na lista de arquivos inclusos.
+
+Importante: esses .dll são os trainers próprios do Wand/WeMod e precisam do aplicativo Wand para funcionar. Eles não são convertidos em mods nativos do Treiner Mega; o Treiner Mega guarda e reinstala todos eles e abre o Wand para você.

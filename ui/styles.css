@@ -1414,7 +1414,32 @@ html, body {
 .glyph-spec { background: #3f6212; color: #d9f99d; }
 .glyph-ranch { background: #92400e; color: #fde68a; }
 .glyph-sobrenatural { background: #4c1d95; color: #ddd6fe; }
+.glyph-ranch, .glyph-ct2 { background: #92400e; color: #fde68a; }
+.glyph-fnr, .glyph-wand { background: #7c2d12; color: #fed7aa; }
 .glyph-steam { background: #1e293b; color: #cbd5e1; }
+
+.wand-files-row { flex-wrap: wrap; }
+.wand-files {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.wand-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 12px;
+}
+.wand-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wand-file .act-btn { padding: 4px 9px; font-size: 11px; flex-shrink: 0; }
+.wand-file .act-btn:disabled { opacity: 0.55; cursor: default; }
 
 body.is-home .game-hero,
 body.is-home .filter-bar,

@@ -350,7 +350,7 @@ namespace SfbTrainerHost
                 map = new Dictionary<string, string>(_config.hotkeys);
             }
             // Share keys with existing shortcuts, choosing the game in focus.
-            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10" })
+            foreach (string key in new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11" })
             {
                 string previous = null;
                 foreach (var item in map) if (string.Equals(item.Value, key, StringComparison.OrdinalIgnoreCase)) { previous = item.Key; break; }
@@ -382,6 +382,7 @@ namespace SfbTrainerHost
                         if (parts[1] == "F8") SetRanchAutoWater(!RanchAutoWaterEnabled);
                         if (parts[1] == "F9") SetRanchFast(!RanchFastEnabled);
                         if (parts[1] == "F10") SetRanchOneHit(!RanchOneHitEnabled);
+                        if (parts[1] == "F11") GrantRanchSteamAchievements();
                         PlayChimeForMod(parts[1] == "F4" ? RanchAutoMoneyEnabled : parts[1] == "F8" ? RanchAutoWaterEnabled : parts[1] == "F9" ? RanchFastEnabled : parts[1] == "F10" ? RanchOneHitEnabled : true);
                         return;
                     }
@@ -1068,8 +1069,16 @@ namespace SfbTrainerHost
         {
             // The game keeps its own copy of the profile in memory and can overwrite edits.
             // Enforce this on the host as well as in the interface.
-            if (key != "openProfileFolder" && RanchRunning())
+            if (key != "openProfileFolder" && key != "unlockAllTrophies" && RanchRunning())
                 throw new Exception("Feche o Battle Ranch antes de alterar o perfil salvo.");
+            if (key == "unlockAllTrophies" && RanchRunning())
+            {
+                GrantRanchSteamAchievements();
+                var steamOnly = new Dictionary<string, object>();
+                steamOnly["ok"] = true;
+                steamOnly["steamOnly"] = true;
+                return steamOnly;
+            }
             string path;
             string[] lines = ReadRanchLines(out path);
             if (lines.Length < 92) throw new Exception("Arquivo de perfil inesperado (curto demais).");
@@ -1095,6 +1104,7 @@ namespace SfbTrainerHost
             }
             else if (key == "unlockAllTrophies")
             {
+                GrantRanchSteamAchievements();
                 // 16 slots (line 90)
                 lines[89] = string.Join(",", Repeat("1", 16));
             }
@@ -1139,6 +1149,38 @@ namespace SfbTrainerHost
 
             WriteRanchLines(path, lines);
             return ReadRanchProfile();
+        }
+
+        private static void GrantRanchSteamAchievements()
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            string helper = Path.Combine(dir, "RanchSteamAchievements.exe");
+            if (!File.Exists(helper) || !File.Exists(Path.Combine(dir, "steam_api.dll")) || !File.Exists(Path.Combine(dir, "steam_appid.txt")))
+                throw new Exception("Faltam arquivos de conquistas no trainer. Extraia o pacote completo e abra de novo.");
+            var start = new ProcessStartInfo(helper)
+            {
+                WorkingDirectory = dir,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            using (Process helperProcess = Process.Start(start))
+            {
+                string output = helperProcess.StandardOutput.ReadToEnd();
+                string error = helperProcess.StandardError.ReadToEnd();
+                if (!helperProcess.WaitForExit(25000))
+                {
+                    try { helperProcess.Kill(); } catch { }
+                    throw new Exception("A Steam demorou demais para responder.");
+                }
+                if (helperProcess.ExitCode != 0 || output.IndexOf("ok ", StringComparison.Ordinal) < 0)
+                {
+                    string message = (error ?? "").Trim();
+                    if (message.Length == 0) message = "A Steam não liberou as conquistas. Deixe a Steam aberta.";
+                    throw new Exception(message);
+                }
+            }
         }
 
         private static string[] Repeat(string value, int count)
@@ -1316,8 +1358,154 @@ namespace SfbTrainerHost
             }
         }
 
+                private static string WandBundleDir()
+        {
+            string inProject = Path.Combine(Program.ProjectDir, "trainers-wand");
+            if (Directory.Exists(inProject)) return inProject;
+            return Path.Combine(Program.BaseDir, "trainers-wand");
+        }
+
+        private static string[] WandCacheDirs()
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            return new string[]
+            {
+                Path.Combine(appData, "wemod", "App", "trainers"),
+                Path.Combine(appData, "Wand", "App", "trainers")
+            };
+        }
+
+        private static List<string> WandBundleFiles()
+        {
+            var list = new List<string>();
+            string dir = WandBundleDir();
+            if (Directory.Exists(dir))
+                foreach (string f in Directory.GetFiles(dir, "Trainer_*.dll"))
+                    list.Add(Path.GetFileName(f));
+            list.Sort(StringComparer.OrdinalIgnoreCase);
+            return list;
+        }
+
+        private static bool IsWandTrainerName(string name)
+        {
+            return !string.IsNullOrEmpty(name)
+                && name.StartsWith("Trainer_", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                && name.IndexOfAny(new char[] { '\\', '/', ':' }) < 0;
+        }
+
+        private static Dictionary<string, object> WandSnapshot()
+        {
+            var files = WandBundleFiles();
+            var caches = WandCacheDirs();
+            int installed = 0;
+            foreach (string name in files)
+                foreach (string cache in caches)
+                    if (File.Exists(Path.Combine(cache, name))) { installed++; break; }
+            bool running = Process.GetProcessesByName("Wand").Length > 0 || Process.GetProcessesByName("WeMod").Length > 0;
+            return new Dictionary<string, object>
+            {
+                { "count", files.Count },
+                { "installed", installed },
+                { "wandRunning", running }
+            };
+        }
+
+        private static int InstallWandTrainers(string onlyFile)
+        {
+            string bundle = WandBundleDir();
+            if (!Directory.Exists(bundle)) throw new Exception("Os trainers do Wand não estão neste pacote.");
+            var files = new List<string>();
+            if (!string.IsNullOrEmpty(onlyFile))
+            {
+                if (!IsWandTrainerName(onlyFile)) throw new Exception("Nome de trainer inválido.");
+                if (!File.Exists(Path.Combine(bundle, onlyFile))) throw new Exception("Trainer não encontrado no pacote.");
+                files.Add(onlyFile);
+            }
+            else files = WandBundleFiles();
+            int copied = 0;
+            foreach (string cache in WandCacheDirs())
+            {
+                Directory.CreateDirectory(cache);
+                foreach (string name in files)
+                {
+                    string target = Path.Combine(cache, name);
+                    if (File.Exists(target)) continue;
+                    File.Copy(Path.Combine(bundle, name), target);
+                    copied++;
+                }
+            }
+            return copied;
+        }
+
+        private static string OpenWand()
+        {
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string[] candidates = new string[]
+            {
+                Path.Combine(local, "Wand", "Wand.exe"),
+                Path.Combine(local, "Wand", "Update.exe"),
+                Path.Combine(local, "Wand", "app-12.80.0", "Wand.exe"),
+                @"C:\Program Files\Epic Games\Wand\WandLaunch.exe"
+            };
+            foreach (string exe in candidates)
+            {
+                if (!File.Exists(exe)) continue;
+                try
+                {
+                    var psi = new ProcessStartInfo(exe)
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = Path.GetDirectoryName(exe)
+                    };
+                    if (Path.GetFileName(exe).Equals("Update.exe", StringComparison.OrdinalIgnoreCase))
+                        psi.Arguments = "--processStart \"Wand.exe\"";
+                    Process.Start(psi);
+                    return exe;
+                }
+                catch { }
+            }
+            throw new Exception("Não encontrei o Wand instalado neste PC.");
+        }
+
+        private void HandleWandAction(NetworkStream stream, HttpReq req)
+        {
+            try
+            {
+                var body = ReadBody(req);
+                string action = Convert.ToString(body.ContainsKey("action") ? body["action"] : "install");
+                string file = Convert.ToString(body.ContainsKey("file") ? body["file"] : "");
+                int copied = 0;
+                string launched = "";
+                if (action == "install" || action == "installAll" || action == "installFile")
+                {
+                    copied = InstallWandTrainers(action == "installFile" ? file : null);
+                }
+                else if (action == "open")
+                {
+                    launched = OpenWand();
+                }
+                else if (action == "installAndOpen")
+                {
+                    copied = InstallWandTrainers(null);
+                    launched = OpenWand();
+                }
+                else throw new Exception("Ação desconhecida.");
+                var payload = new Dictionary<string, object>
+                {
+                    { "ok", true },
+                    { "copied", copied },
+                    { "launched", launched },
+                    { "snapshot", WandSnapshot() }
+                };
+                WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(payload)));
+            }
+            catch (Exception ex) { WriteJsonOk(stream, false, ex.Message); }
+        }
+
                 private void LaunchById(string id)
         {
+            if (id == "wand") { OpenWand(); return; }
             if (string.IsNullOrEmpty(id) || id == "sfb")
             {
                 LaunchGame();
@@ -1476,6 +1664,9 @@ namespace SfbTrainerHost
             bool fnrOn = Process.GetProcessesByName("FIGHT_N_RAGE").Length > 0;
             games.Add(Featured("fnr", "Fight'N Rage", "save", fnrOn, fnrOn));
             games.Add(Featured("sobrenatural", "Sobrenatural: Estradas das Trevas", "web", false, false));
+            var wand = Featured("wand", "Trainers do Wand", "save", false, true);
+            wand["snapshot"] = WandSnapshot();
+            games.Add(wand);
             foreach (var steam in _steamGames)
                 games.Add(steam);
 
@@ -1663,6 +1854,34 @@ namespace SfbTrainerHost
                     if (req.Method == "GET" && req.Path == "/api/catalog")
                     {
                         WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(BuildCatalog())));
+                        return;
+                    }
+
+                    if (req.Method == "GET" && req.Path == "/api/wand/trainers")
+                    {
+                        var files = WandBundleFiles();
+                        var caches = WandCacheDirs();
+                        var rows = new List<Dictionary<string, object>>();
+                        foreach (string name in files)
+                        {
+                            string full = Path.Combine(WandBundleDir(), name);
+                            bool installed = false;
+                            foreach (string cache in caches)
+                                if (File.Exists(Path.Combine(cache, name))) { installed = true; break; }
+                            rows.Add(new Dictionary<string, object>
+                            {
+                                { "file", name },
+                                { "size", new FileInfo(full).Length },
+                                { "installed", installed }
+                            });
+                        }
+                        WriteHttpResponse(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_json.Serialize(new Dictionary<string, object> { { "ok", true }, { "files", rows }, { "snapshot", WandSnapshot() } })));
+                        return;
+                    }
+
+                    if (req.Method == "POST" && req.Path == "/api/wand/action")
+                    {
+                        HandleWandAction(stream, req);
                         return;
                     }
 

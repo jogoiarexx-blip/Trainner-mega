@@ -30,4 +30,12 @@ if (Test-Path $icoPath) { $icoArg = @("/win32icon:$icoPath") }
   /out:"$root\dist\SfbTrainerHost.exe" "$root\src\host\SfbTrainerHost.cs"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o trainer (código $LASTEXITCODE). Feche o trainer antes de compilar." }
 
+$csc32 = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+& $csc32 /nologo /target:exe /platform:x86 /optimize+ `
+  /out:"$root\dist\RanchSteamAchievements.exe" "$root\src\host\RanchSteamAchievements.cs"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar as conquistas do Battle Ranch (código $LASTEXITCODE)." }
+
+Copy-Item "$root\ui\assets\steam_api.dll" "$root\dist\steam_api.dll" -Force
+Copy-Item "$root\ui\assets\steam_appid.txt" "$root\dist\steam_appid.txt" -Force
+
 Write-Host "Build concluido com sucesso em $root\dist"

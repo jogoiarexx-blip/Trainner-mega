@@ -86,7 +86,8 @@
     { id: "ranch", name: "Battle Ranch: Pigs vs Plants", short: "Battle Ranch", glyph: "B", blurb: "Defesa da fazenda", note: "Use dinheiro da fase com o jogo aberto. Para alterar o perfil salvo, feche o jogo antes." },
     { id: "ct2", name: "Cursed Treasure 2", short: "Cursed Treasure 2", glyph: "C", blurb: "Defesa de torres", note: "Feche o jogo antes de trocar o perfil. Reabra e inicie uma nova missão." },
     { id: "fnr", name: "Fight'N Rage", short: "Fight'N Rage", glyph: "F", blurb: "Combate de rua", note: "Feche o jogo para alterar vida, força e invencibilidade. Abra pela Steam após aplicar." },
-    { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." }
+    { id: "sobrenatural", name: "Sobrenatural: Estradas das Trevas", short: "Sobrenatural", glyph: "N", blurb: "Campanha de um jogador", note: "Dá para abrir o jogo daqui. A vida e a carteira ficam escondidas na cena, então ainda não há mods." },
+    { id: "wand", name: "Trainers do Wand", short: "Wand", glyph: "W", blurb: "14 trainers do Wand/WeMod", note: "Os 14 trainers baixados no Wand/WeMod, copiados para dentro deste pacote. Instale de volta no Wand e abra o app para usá-los." }
   ];
 
   const MARE_MODS = [
@@ -140,7 +141,7 @@
     { id: "addMoney", cat: "profile", section: "Perfil e Save", name: "Adicionar +100.000 Dinheiro", type: "action", actionKey: "addMoney", intVal: 100000, btnLabel: "+100.000", info: "Soma dinheiro no perfil salvo. Feche o jogo antes de aplicar." },
     { id: "unlockAllWeapons", cat: "profile", section: "Perfil e Save", name: "Desbloquear Todas as Armas", type: "action", actionKey: "unlockAllWeapons", btnLabel: "Desbloquear", info: "Marca todas as armas como desbloqueadas no perfil salvo." },
     { id: "unlockAllModes", cat: "profile", section: "Perfil e Save", name: "Liberar Modos e Recursos", type: "action", actionKey: "unlockAllModes", btnLabel: "Liberar", info: "Libera modos, loja, jardim/rancho e funções do perfil salvo." },
-    { id: "unlockAllTrophies", cat: "profile", section: "Perfil e Save", name: "Desbloquear Troféus", type: "action", actionKey: "unlockAllTrophies", btnLabel: "Desbloquear", info: "Marca troféus como desbloqueados no perfil salvo." },
+    { id: "unlockAllTrophies", cat: "profile", section: "Perfil e Save", name: "Todas as Conquistas (F11)", type: "action", actionKey: "unlockAllTrophies", btnLabel: "Liberar", info: "Libera as 16 conquistas na Steam e marca os troféus no save. Pode usar na fase (F11) ou com o jogo fechado para atualizar também o save." },
     { id: "openProfileFolder", cat: "profile", section: "Perfil e Save", name: "Abrir Pasta do Perfil", type: "action", actionKey: "openProfileFolder", btnLabel: "Abrir", info: "Abre a pasta onde o Battle Ranch guarda o perfil/saves." }
   ];
 
@@ -154,6 +155,13 @@
     { id: "ct2Forte", cat: "profile", section: "Perfis V5", name: "Forte: dano 5× e alcance 3×", type: "action", actionKey: "FORTE", btnLabel: "Aplicar", info: "Fecha o jogo antes de aplicar. Inicie uma nova missão depois." },
     { id: "ct2Extremo", cat: "profile", section: "Perfis V5", name: "Extremo: dano 10× e alcance 4×", type: "action", actionKey: "EXTREMO", btnLabel: "Aplicar", info: "Fecha o jogo antes de aplicar. Inicie uma nova missão depois." },
     { id: "ct2Restore", cat: "profile", section: "Perfis V5", name: "Restaurar versão anterior à V5", type: "action", actionKey: "restore", btnLabel: "Restaurar", info: "Restaura o backup da V5; se não existir, aplica os arquivos da V4. Feche o jogo antes." }
+  ];
+
+  const WAND_MODS = [
+    { id: "wandInstall", cat: "profile", section: "Trainers do Wand", name: "Copiar todos os trainers para o Wand", type: "action", actionKey: "install", btnLabel: "Copiar", info: "Copia os trainers deste pacote para o cache do Wand/WeMod. Não sobrescreve os que já existem." },
+    { id: "wandOpen", cat: "profile", section: "Trainers do Wand", name: "Abrir o Wand", type: "action", actionKey: "open", btnLabel: "Abrir", info: "Abre o aplicativo Wand/WeMod para escolher o jogo e ativar os mods." },
+    { id: "wandInstallOpen", cat: "profile", section: "Trainers do Wand", name: "Copiar e abrir o Wand", type: "action", actionKey: "installAndOpen", btnLabel: "Copiar + Abrir", info: "Faz as duas coisas de uma vez." },
+    { id: "wandFiles", cat: "files", section: "Arquivos inclusos", name: "Trainers incluídos neste pacote", type: "wandList", info: "Cada arquivo .dll é um trainer baixado pelo Wand/WeMod. Use 'Copiar' para restaurar apenas aquele no cache do Wand." }
   ];
 
   const state = {
@@ -196,6 +204,7 @@
     if (state.gameId === "ranch") return RANCH_MODS;
     if (state.gameId === "ct2") return CT2_MODS;
     if (state.gameId === "fnr") return FNR_MODS;
+    if (state.gameId === "wand") return WAND_MODS;
     if (state.gameId === "sfb") return MODS;
     return [];
   }
@@ -219,7 +228,7 @@
   function canUseMods() {
     if (!activeMods().length) return false;
     if (state.gameId === "spec" && snapshotOf("spec").online) return false;
-    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr") return true;
+    if (state.gameId === "ranch" || state.gameId === "ct2" || state.gameId === "fnr" || state.gameId === "wand") return true;
     return gameConnected(state.gameId);
   }
 
@@ -257,6 +266,7 @@
 
   async function sendAction(key, intVal) {
     if (state.gameId === "fnr" && key === "restore") return postJson("/api/fnr/action", { restore: true });
+    if (state.gameId === "wand") return postJson("/api/wand/action", { action: key });
     if (state.gameId === "ct2") return postJson("/api/ct2/action", { key });
     if (isSfb()) return postJson("/api/action", { key, intVal: intVal || 0 });
     if (state.gameId === "ranch") {
@@ -287,7 +297,7 @@
     $("heroCover").style.display = cover ? "" : "none";
     if (cover) $("heroCover").src = cover;
     $("miniCover").style.visibility = state.gameId === "sfb" && state.screen === "game" ? "visible" : "hidden";
-    const presetName = state.gameId === "fnr" ? "VIDA E FORÇA" : state.gameId === "ct2" ? "PERFIS V5" : state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : state.gameId === "ranch" ? "FAZENDA TURBINADA" : "FAZENDA LIVRE";
+    const presetName = state.gameId === "fnr" ? "VIDA E FORÇA" : state.gameId === "ct2" ? "PERFIS V5" : state.gameId === "mare" ? "MAR CALMO" : state.gameId === "spec" ? "TREINO LIVRE" : state.gameId === "ranch" ? "FAZENDA TURBINADA" : state.gameId === "wand" ? "TRAINERS DO WAND" : "FAZENDA LIVRE";
     $("presetLabel").textContent = state.screen === "home" ? "ESTANTE" : (activeMods().length ? presetName : "ABRIR");
     $("promoTitle").textContent = state.screen === "home" ? "Mega Trainer" : name;
     $("promoText").textContent = state.screen === "home"
@@ -308,7 +318,7 @@
     activeMods().forEach((m) => {
       if (seen[m.cat]) return;
       seen[m.cat] = true;
-      const labels = { player: "Jogador", economy: "Economia", powers: "Poderes", world: "Mundo", combat: "Combate", vitals: "Sobrevivência", threat: "Tubarão", profile: "Perfil/Save" };
+      const labels = { player: "Jogador", economy: "Economia", powers: "Poderes", world: "Mundo", combat: "Combate", vitals: "Sobrevivência", threat: "Tubarão", profile: "Perfil/Save", files: "Arquivos" };
       cats.push({ id: m.cat, label: labels[m.cat] || m.cat });
     });
     if (state.activeCat !== "all" && !cats.some((c) => c.id === state.activeCat)) state.activeCat = "all";
@@ -347,6 +357,9 @@
       html = `<button class="preset-btn" data-act="addMoney" data-int="100000"><div><strong>+100.000 dinheiro</strong><span>Soma no perfil salvo (feche o jogo antes)</span></div><span>💰</span></button>
         <button class="preset-btn" data-act="unlockAllWeapons"><div><strong>Desbloquear armas</strong><span>Libera armas no perfil salvo</span></div><span>⚡</span></button>
         <button class="preset-btn" data-act="unlockAllModes"><div><strong>Liberar modos/recursos</strong><span>Modos, loja e recursos no perfil</span></div><span>★</span></button>`;
+    } else if (state.gameId === "wand") {
+      html = `<button class="preset-btn" data-wand="installAndOpen"><div><strong>Copiar trainers e abrir o Wand</strong><span>Restaura os 14 trainers e abre o app</span></div><span>⚡</span></button>
+        <button class="preset-btn" data-wand="open"><div><strong>Só abrir o Wand</strong><span>Usa os trainers já instalados</span></div><span>▶</span></button>`;
     } else if (state.gameId === "fnr") {
       html = `<button class="preset-btn" data-play="1"><div><strong>Abrir pela Steam</strong><span>Aplique as alterações com o jogo fechado</span></div><span>▶</span></button>`;
     } else if (state.gameId === "ct2") {
@@ -368,6 +381,13 @@
         const res = await sendAction(btn.dataset.act, iv);
         if (res && res.ok === false) showToast(res.error || "Não deu certo.");
         else showToast("Ação enviada." + (state.gameId === "ranch" ? " Abra o jogo para ver." : ""));
+      };
+    });
+    box.querySelectorAll("[data-wand]").forEach((btn) => {
+      btn.onclick = async () => {
+        const res = await postJson("/api/wand/action", { action: btn.dataset.wand });
+        if (res && res.ok === false) showToast(res.error || "Não deu certo.");
+        else showToast("Wand pronto!" + (res && res.copied ? ` ${res.copied} arquivo(s) copiado(s).` : ""));
       };
     });
     box.querySelectorAll("[data-open]").forEach((btn) => { btn.onclick = () => selectGame(btn.dataset.open); });
@@ -511,6 +531,18 @@
       const snap = snapshotOf(state.gameId);
       const on = gameConnected(state.gameId);
       const meta = featuredById(state.gameId);
+      if (state.gameId === "wand") {
+        connText.textContent = snap.wandRunning ? "Wand aberto · trainers prontos" : `${snap.count || 0} trainers inclusos · ${snap.installed || 0} no cache`;
+        liveChip.textContent = snap.wandRunning ? "AO VIVO" : "PRONTO";
+        liveChip.classList.toggle("on", true);
+        playTri.textContent = "▶";
+        playLabel.textContent = "Abrir Wand";
+        bridgeBadge.textContent = `${snap.installed || 0}/${snap.count || 0} no Wand`;
+        $("statusNote").textContent = meta ? meta.note : "Trainers do Wand inclusos no pacote.";
+        setTel([snap.count || 0, snap.installed || 0, snap.wandRunning ? "Sim" : "Não", "—"], "Arquivos .dll do Wand/WeMod copiados para o Treiner Mega.", ["Inclusos", "No cache", "Wand aberto", "—"]);
+        $("chkSaveMods").checked = !!state.config.saveMods;
+        return;
+      }
       if (state.gameId === "ct2" || state.gameId === "fnr") {
         connText.textContent = on ? "Jogo aberto · feche para trocar o perfil" : "Jogo fechado · pronto para escolher o perfil";
         liveChip.textContent = on ? "ABERTO" : "FECHADO";
@@ -687,6 +719,43 @@
       info.appendChild(dot);
     }
 
+    if (mod.type === "wandList") {
+      row.classList.add("wand-files-row");
+      const box = document.createElement("div");
+      box.className = "wand-files";
+      box.textContent = "Carregando trainers...";
+      row.appendChild(box);
+      fetch("/api/wand/trainers").then((r) => r.json()).then((data) => {
+        const files = (data && data.files) || [];
+        if (!files.length) { box.textContent = "Nenhum trainer encontrado na pasta trainers-wand."; return; }
+        box.innerHTML = "";
+        files.forEach((f) => {
+          const line = document.createElement("div");
+          line.className = "wand-file";
+          const label = document.createElement("span");
+          label.textContent = f.file.replace(/^Trainer_/, "").replace(/\.dll$/i, "") + (f.installed ? "  ✓" : "");
+          label.title = f.file + " · " + Math.round((f.size || 0) / 1024) + " KB";
+          const btn = document.createElement("button");
+          btn.className = "act-btn";
+          btn.textContent = f.installed ? "No Wand" : "Copiar";
+          btn.disabled = !!f.installed;
+          btn.onclick = async () => {
+            const res = await postJson("/api/wand/action", { action: "installFile", file: f.file });
+            if (res && res.ok === false) showToast(res.error || "Falha ao copiar.");
+            else {
+              showToast("Trainer copiado para o Wand.");
+              btn.textContent = "No Wand";
+              btn.disabled = true;
+              label.textContent += "  ✓";
+            }
+          };
+          line.append(label, btn);
+          box.appendChild(line);
+        });
+      }).catch(() => { box.textContent = "Não foi possível carregar a lista de trainers."; });
+      return row;
+    }
+
     const ctrl = document.createElement("div");
     if (mod.type === "toggle") {
       const btn = document.createElement("button");
@@ -770,9 +839,11 @@
       btn.textContent = mod.btnLabel || "Aplicar";
       btn.onclick = async () => {
         if (!needGame()) return;
-        if (state.gameId === "ranch" && mod.actionKey !== "openProfileFolder" && !["liveAddMoney", "liveAddMore", "liveMaxMoney", "liveScore1000", "liveScore10000", "liveGrowPlants"].includes(mod.actionKey) && snapshotOf("ranch").running) { showToast("Feche o Battle Ranch antes de aplicar mod no save."); return; }
+        if (state.gameId === "ranch" && !["openProfileFolder", "unlockAllTrophies", "liveAddMoney", "liveAddMore", "liveMaxMoney", "liveScore1000", "liveScore10000", "liveGrowPlants"].includes(mod.actionKey) && snapshotOf("ranch").running) { showToast("Feche o Battle Ranch antes de aplicar mod no save."); return; }
         const res = await sendAction(mod.actionKey, mod.intVal || 0);
         if (res && res.ok === false) showToast(res.error || "Falha ao aplicar.");
+        else if (res && res.snapshot && res.snapshot.steamOnly) showToast("As 16 conquistas foram liberadas na Steam! Feche e abra o jogo para ver os troféus no save.");
+        else if (state.gameId === "wand") showToast(res && res.launched ? "Wand aberto!" : "Trainers copiados para o Wand!");
         else showToast(`${mod.name} executado!`);
       };
       ctrl.appendChild(btn);
